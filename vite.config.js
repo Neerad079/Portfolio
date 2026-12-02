@@ -19,6 +19,7 @@ export default defineConfig({
           'vendor-motion': ['framer-motion'],
           'vendor-animation': ['gsap', 'lenis', 'canvas-confetti'],
           'vendor-icons': ['lucide-react'],
+          'vendor-three': ['three'],
         },
       },
     },
