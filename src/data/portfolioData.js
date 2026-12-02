@@ -3,6 +3,7 @@
 
 const BASE = import.meta.env.BASE_URL || './';
 export const RESUME_FILENAME = "Neerad_Resume_Full_Stack.pdf";
+const asset = (path) => `${BASE.endsWith('/') ? BASE : BASE + '/'}${path}`;
 export const RESUME_URL = `${BASE.endsWith('/') ? BASE : BASE + '/'}${RESUME_FILENAME}`;
 
 export const PERSONAL_INFO = {
@@ -24,7 +25,7 @@ export const PERSONAL_INFO = {
 };
 
 export const STATS = [
-  { value: "3+", label: "Full-Stack Projects", detail: "Built & Open Sourced" },
+  { value: "4+", label: "Full-Stack Projects", detail: "Built & Open Sourced" },
   { value: "5★", label: "HackerRank Java Gold" },
 ];
 
@@ -108,6 +109,8 @@ export const SKILL_CATEGORIES = [
 export const FEATURED_PROJECTS = [
   {
     id: "hireiq",
+    name: "HireIQ",
+    cover: asset("projects/hireiq.webp"),
     title: "HireIQ — AI-Powered Job Assistant",
     tagline: "Full-stack AI Career Platform Built for Razorpay AI BuildAthon 2026",
     badge: "Featured / Hackathon 2026",
@@ -152,47 +155,9 @@ export const FEATURED_PROJECTS = [
     },
   },
   {
-    id: "urban-heat",
-    title: "Urban Heat Mitigation Framework",
-    tagline: "Physics-Constrained AI Framework for Urban Heat Island Mitigation",
-    badge: "ISRO Hackathon 2026",
-    featured: true,
-    date: "Sep 2026",
-    role: "Backend Developer & Data Integration",
-    github: "https://github.com/Neerad079",
-    demo: null,
-    stack: [
-      "Java 17",
-      "Spring Boot 3.2",
-      "React",
-      "Leaflet",
-      "REST APIs",
-      "OpenCSV",
-      "Python",
-    ],
-    overview:
-      "An AI-powered decision support system designed for the ISRO Bharatiya Antariksh Hackathon 2026 to convert satellite Earth observation data (Landsat 9, Sentinel-2, ERA5) into prioritized, physics-constrained heat mitigation plans and counterfactual cooling simulations for urban planners.",
-    metrics: [
-      { label: "Grid Resolution", value: "500m" },
-      { label: "Physics Constraints", value: "19 Monotonic" },
-      { label: "Cooling Scenarios", value: "4 Simulated" },
-      { label: "Data Pipeline", value: "Satellite to API" },
-    ],
-    highlights: [
-      "Engineered Spring Boot backend services to parse, process, and serve multi-source geospatial heat indices via clean REST contracts.",
-      "Implemented REST endpoints (/hotspots, /scenarios, /summary) delivering top-20 priority intervention zones and counterfactual cooling forecasts.",
-      "Collaborated with team Beyond Orbit on integrating satellite-derived Land Surface Temperature (LST) and SHAP explainability drivers.",
-      "Designed interactive React dashboard integration displaying hotspot tiers and scenario comparison tables.",
-    ],
-    architecture: {
-      client: "React + Leaflet interactive hotspot map with scenario comparison panel",
-      backendLayer: "Java 17 & Spring Boot REST controllers serving hotspot and scenario models",
-      dataLayer: "Python feature pipeline processing Landsat 9, Sentinel-2, and ERA5 data",
-      mlIntegration: "Physics-constrained XGBoost with SHAP explainability and cooling simulations",
-    },
-  },
-  {
     id: "student-portal",
+    name: "Student Portal",
+    cover: asset("projects/student-portal.webp"),
     title: "Student Login Portal",
     tagline: "Secured Multi-Role Authentication System with 4-Layer Architecture",
     badge: "Full-Stack Security",
@@ -233,6 +198,8 @@ export const FEATURED_PROJECTS = [
   },
   {
     id: "google-forms-clone",
+    name: "Forms Clone",
+    cover: asset("projects/google-forms-clone.webp"),
     title: "Google Forms Clone",
     tagline: "Dynamic Survey Engine with Normalized Schema & Transactional DAO",
     badge: "Database & OOP Architecture",
@@ -272,13 +239,74 @@ export const FEATURED_PROJECTS = [
   },
 ];
 
-export const OTHER_PROJECTS = [
-  {
-    title: "Employee Management System",
-    description: "CRUD backend with Spring Boot, JPA, and MySQL managing department hierarchies.",
-    tags: ["Spring Boot", "JPA", "MySQL", "REST"],
-    github: "https://github.com/Neerad079/Employee-Management-System",
+
+// Built during the Khichad Technologies internship. Shown in Experience, not in Selected Work.
+export const ORBIT_PROJECT = {
+  id: "orbit-employee-lifecycle",
+  name: "Orbit",
+  cover: asset("projects/orbit.webp"),
+  title: "Orbit — Employee Lifecycle Portal",
+  tagline: "Onboarding-to-Offboarding HR Platform with Enforced Lifecycle State Machines",
+  badge: "Internship / Khichad Technologies",
+  featured: true,
+  date: "2026",
+  role: "Java Backend Engineer (Intern)",
+  github: "https://github.com/Neerad079/Employee-Management-System",
+  demo: null,
+  stack: [
+    "Java 21",
+    "Spring Boot 4",
+    "Spring Security",
+    "Thymeleaf",
+    "MySQL 8",
+    "Flyway",
+    "Spring Data JPA",
+    "JUnit 5",
+  ],
+  overview:
+    "A full-stack employee lifecycle portal that serves both employees and the People Team (HR) from onboarding to offboarding. Covers leave management, weekly timesheets with payroll CSV export, onboarding and exit task workflows, role-based dashboards, and a complete audit trail, all driven by strict enum state machines and Flyway-governed schema.",
+  metrics: [
+    { label: "Lifecycle States", value: "Onboarding → Exited" },
+    { label: "Schema Migrations", value: "Flyway V1–V7" },
+    { label: "Test Classes", value: "30+" },
+    { label: "User Roles", value: "2 (HR / Employee)" },
+  ],
+  highlights: [
+    "Modeled the employee lifecycle as an enforced state machine (ONBOARDING → ACTIVE → NOTICE_PERIOD → EXITED) with automatic promotion once every onboarding task is verified, and soft exit that disables access and expires live sessions atomically.",
+    "Secured the portal with Spring Security session auth, BCrypt hashing, single-session enforcement, forced first-login password reset, and @PreAuthorize method-level RBAC; self-service identity is always derived server-side, never from client IDs.",
+    "Built leave management (working-day calculation excluding holidays, overlap 409s, insufficient-balance 422s, no HR self-approval) and weekly timesheets with DRAFT → SUBMITTED → APPROVED review and payroll CSV export.",
+    "Persisted login events, lifecycle transitions, approvals, and separation decisions to an audit log; optional email notifications fail safe so SMTP outages never roll back business transactions.",
+  ],
+  architecture: {
+    client: "Server-rendered Thymeleaf UI with a custom 'time card' design system and system-aware dark mode",
+    security: "Spring Security sessions, BCrypt, SessionRegistry single-session limit, and @PreAuthorize RBAC",
+    domain: "Enum state machines for employee, leave, separation, and task status with immutable record DTOs",
+    persistence: "MySQL 8 schema owned by Flyway V1–V7 migrations, validated by Hibernate on startup",
+    errorHandling: "Dual handlers: JSON ApiErrorResponse for REST, styled Thymeleaf error views for UI routes",
   },
+};
+
+export const EXPERIENCE = [
+  {
+    company: "Khichad Technologies",
+    role: "Java Backend Engineer",
+    type: "Internship",
+    // Internship period as confirmed by the user.
+    period: "Oct 2026 – Dec 2026",
+    summary:
+      "Built Orbit, an employee lifecycle portal that takes an employee from onboarding to offboarding, end to end on Spring Boot 4 and Java 21: security, domain model, schema, tests and the UI on top.",
+    highlights: [
+      "Designed the employee lifecycle as an enforced state machine, with automatic promotion once onboarding is verified and a soft exit that disables access and expires live sessions in one transaction.",
+      "Secured every route with Spring Security sessions, BCrypt, single-session enforcement and @PreAuthorize RBAC, deriving self-service identity on the server, never from client IDs.",
+      "Owned the schema through Flyway migrations V1 to V7 with Hibernate validation on startup, and covered services, repositories and UI flows with 30+ test classes.",
+      "Shipped leave management, weekly timesheets with payroll CSV export, and an audit trail of every lifecycle decision.",
+    ],
+    lifecycle: ["Onboarding", "Active", "Notice period", "Exited"],
+    project: ORBIT_PROJECT,
+  },
+];
+
+export const OTHER_PROJECTS = [
   {
     title: "Spring Boot Redis Cache",
     description: "Redis cache integration with Spring Boot for caching entity lookups.",
@@ -299,13 +327,27 @@ export const OTHER_PROJECTS = [
   },
 ];
 
+// Repos shown in the scrolling GitHub band. Descriptions come from each repo's README / description.
+export const GITHUB_REPOS = [
+  { name: "AI-Resume-Analyzer", label: "HireIQ", description: "AI resume scoring and rewriting on Spring Boot 3.3 + NVIDIA Nemotron, with JWT and Google OAuth.", lang: "Java · React" },
+  { name: "Employee-Management-System", label: "Orbit", description: "Employee lifecycle portal from onboarding to offboarding: state machines, timesheets, audit log.", lang: "Java · Spring Boot 4" },
+  { name: "student-portal", label: "Student Portal", description: "Multi-role portal with stateless JWT auth, BCrypt and RBAC on a strict 4-layer backend.", lang: "Java · Spring Security" },
+  { name: "google-form-clone-backend", label: "Forms Clone", description: "Google Form clone backend using Spring Boot, JPA, Hibernate and MySQL.", lang: "Java · Hibernate" },
+  { name: "spring-boot-redis-cache", label: "Redis Cache", description: "Redis as a cache-aside layer in front of MySQL in a Spring Boot service.", lang: "Java · Redis" },
+  { name: "GithubActions", label: "CI/CD Pipeline", description: "Every push to main builds, tests and deploys a Spring Boot app with GitHub Actions, Docker and EC2.", lang: "Java · GitHub Actions" },
+  { name: "OAuth2", label: "OAuth2 Portal", description: "Spring Boot 3 app with multi-provider OAuth 2.0 login through Google and GitHub.", lang: "Java · OAuth 2.0" },
+  { name: "springboot-docker-mysql", label: "Dockerized API", description: "Spring Boot REST API with MySQL, fully containerized with Docker Compose.", lang: "Java · Docker" },
+  { name: "Inspect-iq", label: "Inspect-IQ", description: "Technical diagnostic and code inspection utility developed for rapid project audits.", lang: "Java" },
+  { name: "neetcode-submissions", label: "NeetCode", description: "My NeetCode.io problem submissions.", lang: "Java · DSA" },
+].map((r) => ({ ...r, url: `https://github.com/Neerad079/${r.name}` }));
+
 export const EDUCATION = [
   {
     institution: "National Institute of Technology, Srinagar",
     shortName: "NIT Srinagar",
     degree: "Bachelor of Technology in Computer Science and Engineering",
     period: "Aug 2024 – May 2028 (Expected)",
-    score: "CGPA: 7.46 / 10.0",
+    score: "CGPA: 7.5 / 10.0",
     highlights: [
       "Rigorous coursework in Data Structures & Algorithms, Database Management Systems, Computer Networks, and Object-Oriented Software Engineering.",
       "Active participant in technical hackathons, algorithmic problem solving, and backend engineering workshops.",

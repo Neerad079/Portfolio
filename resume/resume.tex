@@ -1,0 +1,134 @@
+% Neerad S Ramesh — one-page resume
+% Build: npm run resume   (or: powershell -File resume/build.ps1)
+% Engine: XeLaTeX (MiKTeX). Missing packages install automatically on first build.
+
+\documentclass[10pt]{article}
+
+\usepackage[a4paper, top=15mm, bottom=14mm, left=16mm, right=16mm]{geometry}
+\usepackage{fontspec}
+% Inter, loaded directly. Contextual alternates (calt) are off: they swap in variant
+% glyphs for + ( and - that render oddly and copy out of the PDF as the wrong text.
+\defaultfontfeatures{Ligatures=TeX, RawFeature={-calt}}
+\setmainfont{Inter}[
+  Extension      = .otf,
+  UprightFont    = *-Regular,
+  BoldFont       = *-Bold,
+  ItalicFont     = *-Italic,
+  BoldItalicFont = *-BoldItalic,
+]
+\newfontfamily\intermedium{Inter-Medium}[Extension=.otf]
+\usepackage{fontawesome5}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{accsupp}
+\usepackage[hidelinks]{hyperref}
+
+\hypersetup{
+  pdftitle={Neerad S Ramesh - Resume},
+  pdfauthor={Neerad S Ramesh},
+  pdfsubject={Full Stack Java Developer},
+}
+
+\pagestyle{empty}
+\frenchspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\linespread{1.0}
+\raggedright
+
+% ---------- building blocks ----------
+
+\newcommand{\bodysize}{\fontsize{9.7}{13.6}\selectfont}
+\newcommand{\smallsize}{\fontsize{9.1}{12.4}\selectfont}
+\newcommand{\sep}{\hspace{4.5pt}{\mdseries|}\hspace{4.5pt}}
+\newcommand{\ulink}[2]{\href{#1}{\underline{#2}}}
+% Decorative icon: drawn on the page, but copies/extracts as nothing (keeps ATS text clean)
+\newcommand{\icon}[1]{\BeginAccSupp{method=plain,ActualText={}}#1\EndAccSupp{}\hspace{3pt}}
+
+% Section heading: spaced caps with a full-width rule
+\newcommand{\rsection}[1]{%
+  \par\vspace{11pt}%
+  {\fontsize{9.4}{11}\selectfont\bfseries\addfontfeature{LetterSpace=9}\MakeUppercase{#1}}\par
+  \vspace{3.5pt}\hrule height 0.8pt\vspace{7pt}%
+}
+
+% Entry heading: bold title on the left, date on the right
+\newcommand{\entryhead}[2]{{\fontsize{10.2}{13}\selectfont\textbf{#1}}\hfill{\smallsize #2}\par}
+% Italic stack / subtitle line under an entry heading
+\newcommand{\stackline}[1]{\vspace{1pt}{\smallsize\itshape #1}\par}
+% Space between entries
+\newcommand{\entrygap}{\par\vspace{8pt}}
+
+\setlist[itemize]{label=\textbullet, leftmargin=12pt, labelsep=6pt, itemsep=2pt, parsep=0pt, topsep=4pt, partopsep=0pt}
+
+% ---------- document ----------
+
+\begin{document}
+\bodysize
+
+% Header
+{\fontsize{22}{24}\selectfont\bfseries Neerad S Ramesh}\par
+\vspace{4pt}
+{\fontsize{10.5}{13}\selectfont\intermedium Full Stack Java Developer}\par
+\vspace{6pt}
+{\smallsize
+\icon{\faPhone*}+91 95719 94484\sep
+\icon{\faEnvelope[regular]}\href{mailto:neeradsramesh@gmail.com}{neeradsramesh@gmail.com}\sep
+\icon{\faGlobe}\href{https://neerad.tech}{Portfolio}\sep
+\icon{\faGithub}\href{https://github.com/Neerad079}{github.com/Neerad079}\par}
+
+% Summary
+\rsection{Summary}
+Full stack Java developer who builds secure REST APIs and web apps with Spring Boot, Spring Security, React and MySQL.
+Shipped an employee lifecycle platform during a backend internship. B.Tech CSE student at NIT Srinagar, graduating 2028.
+
+% Education
+\rsection{Education}
+\entryhead{National Institute of Technology, Srinagar}{Aug 2024 -- May 2028 (Expected)}
+\stackline{B.Tech in Computer Science and Engineering \textperiodcentered{} CGPA 7.5 / 10}
+
+% Experience
+\rsection{Experience}
+\entryhead{Java Backend Engineer Intern\sep Khichad Technologies\sep{\smallsize\ulink{https://github.com/Neerad079/Employee-Management-System}{GitHub}}}{Oct 2026 -- Dec 2026}
+\stackline{Orbit, Employee Lifecycle Portal \textperiodcentered{} Java 21, Spring Boot 4, Spring Security, MySQL, Flyway, Thymeleaf}
+\begin{itemize}
+  \item Built Orbit, an HR portal that takes employees from onboarding to exit, with leave management, weekly timesheets with payroll CSV export, and a full audit log.
+  \item Modeled the employee lifecycle as an enforced state machine (Onboarding → Active → Notice → Exited), with separate HR and employee access via Spring Security.
+  \item Owned the MySQL schema through 7 versioned Flyway migrations and covered the services with 32 JUnit test classes.
+\end{itemize}
+
+% Projects
+\rsection{Projects}
+\entryhead{HireIQ, AI Job Assistant\sep{\smallsize\ulink{https://hireiq.neerad.tech/}{Live} \textperiodcentered{} \ulink{https://github.com/Neerad079/AI-Resume-Analyzer}{GitHub}}}{May 2026 -- Aug 2026}
+\stackline{Spring Boot 3.3, React 19, MySQL, Spring Security, JWT, Docker Compose, NVIDIA Nemotron}
+\begin{itemize}
+  \item Built a full-stack platform that scores a resume against a job description, rewrites weak bullets and drafts recruiter outreach using an LLM pipeline with structured JSON output.
+  \item Secured the REST API with stateless JWT and Google OAuth 2.0, and packaged the API, React app and MySQL as one Docker Compose stack.
+\end{itemize}
+\entrygap
+
+\entryhead{Student Login Portal\sep{\smallsize\ulink{https://github.com/Neerad079/student-portal}{GitHub}}}{Jan 2025 -- Apr 2025}
+\stackline{Spring Boot, Spring Security, JWT, BCrypt, MySQL}
+\begin{itemize}
+  \item Built a student and admin portal on a 4-layer backend with a stateless JWT filter chain, BCrypt hashing and role-based access.
+  \item Led a 2-person team on a feature-branch Git workflow and integrated a Python analytics service.
+\end{itemize}
+\entrygap
+
+\entryhead{Spring Boot CI/CD Pipeline\sep{\smallsize\ulink{https://github.com/Neerad079/GithubActions}{GitHub}}}{Sep 2026}
+\stackline{GitHub Actions, Docker Compose, AWS EC2, Maven}
+\begin{itemize}
+  \item Automated build, test and deploy: every push to main rebuilds the app and redeploys it to AWS EC2.
+\end{itemize}
+
+% Skills
+\rsection{Technical Skills}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\bfseries}p{104pt}@{}p{\dimexpr\linewidth-104pt\relax}@{}}
+  Languages          & Java, SQL, C++, JavaScript \\
+  Backend            & Spring Boot, Spring Security, Spring Data JPA, Hibernate, REST APIs, JWT, OAuth 2.0 \\
+  Data \& DevOps     & MySQL, Redis, Flyway, Docker, GitHub Actions, AWS EC2, Maven, Git \\
+  Frontend \& Testing & React, Thymeleaf, HTML/CSS, JUnit 5, Mockito, Postman \\
+\end{tabular}
+
+\end{document}
