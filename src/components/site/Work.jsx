@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { SectionLabel } from './common';
 import ProjectModal from './ProjectModal';
 import RepoMarquee from './RepoMarquee';
-import CircularCarousel from '../ui/circular/CircularCarousel';
 import { FEATURED_PROJECTS } from '../../data/portfolioData';
 import { GithubIcon } from '../Icons';
 import { scrollToY } from '../../lib/scroll';
+import { workGlobe } from '../../lib/workGlobe';
+import { PREVIEWS } from '../../three/projectPreviews';
 
 const pad = (n) => String(n).padStart(2, '0');
 const N = FEATURED_PROJECTS.length;
 // Scroll distance spent on each project while the stage is pinned.
 const VH_PER_PROJECT = 90;
-// Three cards on the cylinder keep each project large and legible.
-const RING_REPEAT = 1;
+// What each project's tiles on the globe say under its name.
+const TILE_KIND = { hireiq: 'AI pipeline', 'student-portal': 'JWT filter chain', 'google-forms-clone': 'JPA data model' };
 
 const smoothstep = (t) => t * t * (3 - 2 * t);
 // Hold on each project for part of the scroll, then turn to the next one.
@@ -24,28 +25,78 @@ function dwell(v) {
   return i + smoothstep(Math.min(1, Math.max(0, (f - 0.2) / 0.6)));
 }
 
+/** A project's "how it works" loop on a canvas. Plays only while it is the active, visible preview. */
+function WorkPreview({ project, isActive, running }) {
+  const canvasRef = useRef(null);
+  const preview = PREVIEWS[project.id];
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !preview) return undefined;
+    const ctx = canvas.getContext('2d');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fit = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+    };
+    const draw = (time) => {
+      ctx.setTransform(canvas.width / 400, 0, 0, canvas.height / 300, 0, 0);
+      preview.draw(ctx, time);
+    };
+    fit();
+    let raf = 0;
+    let start = 0;
+    const loop = (now) => {
+      if (!start) start = now;
+      draw((now - start) / 1000);
+      raf = requestAnimationFrame(loop);
+    };
+    const play = isActive && running && !reduced;
+    document.fonts.ready.then(() => {
+      if (play) raf = requestAnimationFrame(loop);
+      else draw(preview.still); // a complete, readable frame
+    });
+    const ro = new ResizeObserver(() => {
+      fit();
+      if (!play) draw(preview.still);
+    });
+    ro.observe(canvas);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [isActive, running, preview]);
+
+  return <canvas ref={canvasRef} className="work__preview-canvas" role="img" aria-label={preview?.label} />;
+}
+
 export default function Work() {
-  const [active, setActive] = useState(0); // what the details panel shows (follows the carousel)
-  const [position, setPosition] = useState(0); // fractional project index the scroll asks the ring to show
+  const [active, setActive] = useState(0); // the project whose preview has been pulled out of the globe
   const [progress, setProgress] = useState(0);
+  const [running, setRunning] = useState(false); // section on screen: previews may animate
   const [pinned, setPinned] = useState(false);
   const [openProject, setOpenProject] = useState(null);
   const pinRef = useRef(null);
   const current = FEATURED_PROJECTS[active] ?? FEATURED_PROJECTS[0];
   const [, ...subParts] = current.title.split(' — ');
 
-  const items = useMemo(
-    () =>
-      Array.from({ length: RING_REPEAT }, () =>
-        FEATURED_PROJECTS.map((p) => ({
-          src: p.cover,
-          alt: `${p.name}: ${p.tagline}`,
-          title: p.name,
-          subtitle: p.date,
-        }))
-      ).flat(),
-    []
-  );
+  // Tell the globe which projects it carries.
+  useEffect(() => {
+    workGlobe.items = FEATURED_PROJECTS.map((p) => ({ name: p.name, kind: TILE_KIND[p.id] || '' }));
+  }, []);
+
+  useEffect(() => {
+    workGlobe.active = active;
+  }, [active]);
+
+  useEffect(() => {
+    const el = pinRef.current;
+    if (!el) return undefined;
+    const io = new IntersectionObserver(([entry]) => setRunning(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // Desktop: pin the stage and map scroll progress to the active project.
   useEffect(() => {
@@ -65,7 +116,9 @@ export default function Work() {
       const total = el.offsetHeight - window.innerHeight;
       const p = Math.min(1, Math.max(0, -rect.top / Math.max(total, 1)));
       setProgress(p);
-      setPosition(dwell(p * (N - 1)));
+      const position = dwell(p * (N - 1));
+      workGlobe.position = position; // the globe turns continuously with the scroll
+      setActive(Math.round(position)); // the preview swaps at the halfway point of each turn
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -76,7 +129,7 @@ export default function Work() {
     };
   }, [pinned]);
 
-  // Rail buttons: while pinned, scroll to that project's stop; otherwise turn the ring directly.
+  // Rail buttons: while pinned, scroll to that project's stop; otherwise turn the globe directly.
   const goTo = (i) => {
     const el = pinRef.current;
     if (pinned && el) {
@@ -84,7 +137,7 @@ export default function Work() {
       const total = el.offsetHeight - window.innerHeight;
       scrollToY(top + (i / (N - 1)) * total + 1);
     } else {
-      setPosition(i);
+      workGlobe.position = i;
       setActive(i);
     }
   };
@@ -174,30 +227,21 @@ export default function Work() {
               </div>
             </article>
 
-            <div className="work__carousel">
-              <CircularCarousel
-                items={items}
-                preset="cylinder"
-                intro="rise"
-                cardWidth={560}
-                aspectRatio={4 / 3}
-                gap={60}
-                tilt={-6}
-                parallax={0.25}
-                depthFade={0.7}
-                fadeColor="#0a0a0b"
-                innerShade={0.75}
-                cornerRadius={14}
-                autoplay="off"
-                draggable={false}
-                focusOnClick={false}
-                pauseOnHover={false}
-                position={position}
-                onChange={(i) => setActive(i % N)}
-                onItemClick={(_, i) => setOpenProject(FEATURED_PROJECTS[i % N])}
-              />
+            <div className="work__globe" data-globe-anchor>
+              <button
+                type="button"
+                className="work__preview"
+                onClick={() => setOpenProject(current)}
+                aria-label={`Open the ${current.name} case study`}
+              >
+                {FEATURED_PROJECTS.map((p, i) => (
+                  <span key={p.id} className={`work__preview-card ${i === active ? 'is-active' : ''}`} aria-hidden={i !== active}>
+                    <WorkPreview project={p} isActive={i === active} running={running} />
+                  </span>
+                ))}
+              </button>
               <p className="meta meta--dim work__hint">
-                {pinned ? 'Scroll to turn the ring' : 'Tap a project name to turn the ring'}
+                {pinned ? 'Scroll to turn the globe' : 'Tap a project name to turn the globe'}
               </p>
             </div>
           </div>
