@@ -668,12 +668,9 @@ export function mountAgWork(opts) {
     // =========================================================================
     // 5. "HOW IT WORKS" PREVIEWS (canvas loops from src/three/projectPreviews.js)
     // =========================================================================
-    let simRo = null;
     function clearSim() {
       cancelAnimationFrame(previewRaf);
       previewRaf = 0;
-      simRo?.disconnect();
-      simRo = null;
     }
     function restartProjectSim() {
       clearSim();
@@ -681,24 +678,17 @@ export function mountAgWork(opts) {
       const sim = opts.previews[FEATURED[state.activeIdx].id];
       if (!canvasEl || !sim) return;
       const c = canvasEl.getContext('2d');
-      // Wide layout when the panel has room, compact 4:3 layout on narrow screens.
-      let layout = sim;
       const fit = () => {
-        const wide = Boolean(sim.wide) && canvasEl.parentElement.clientWidth >= 520;
-        layout = wide ? { draw: sim.wide.draw, still: sim.wide.still, w: 640, h: 280 } : { draw: sim.draw, still: sim.still, w: 400, h: 300 };
-        canvasEl.style.aspectRatio = `${layout.w} / ${layout.h}`;
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
         canvasEl.width = Math.round(canvasEl.clientWidth * ratio);
-        canvasEl.height = Math.round(canvasEl.clientWidth * (layout.h / layout.w) * ratio);
+        canvasEl.height = Math.round(canvasEl.clientHeight * ratio);
       };
       const draw = (time) => {
-        c.setTransform(canvasEl.width / layout.w, 0, 0, canvasEl.height / layout.h, 0, 0);
-        layout.draw(c, time);
+        c.setTransform(canvasEl.width / 400, 0, 0, canvasEl.height / 300, 0, 0);
+        sim.draw(c, time);
       };
       fit();
-      simRo = new ResizeObserver(() => { fit(); if (reducedMotion) draw(layout.still); });
-      simRo.observe(canvasEl.parentElement);
-      if (reducedMotion) { draw(layout.still); return; }
+      if (reducedMotion) { draw(sim.still); return; }
       let start = 0;
       const loop = (now) => {
         previewRaf = requestAnimationFrame(loop);
@@ -719,7 +709,7 @@ export function mountAgWork(opts) {
       document.getElementById('ct-name').innerHTML = `${p.name} <em class="n-serif text-[#fcb700] text-[0.72em]">${p.subtitle}</em>`;
 
       const sim = opts.previews[p.id];
-      const simHtml = `<div class="sim-grid rounded-xl border border-white/10 overflow-hidden"><canvas id="sim-canvas" class="block w-full" style="aspect-ratio:64/28" role="img" aria-label="${sim ? sim.label : ''}"></canvas></div>`;
+      const simHtml = `<div class="sim-grid rounded-xl border border-white/10 flex justify-center overflow-hidden"><canvas id="sim-canvas" class="block" style="height:clamp(170px,27vh,280px);aspect-ratio:4/3" role="img" aria-label="${sim ? sim.label : ''}"></canvas></div>`;
 
       panel.innerHTML = `
         <div class="${isCentered ? 'fetch-up' : 'fetch-in'} space-y-4">
