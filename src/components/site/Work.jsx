@@ -3,7 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { SectionLabel } from './common';
 import ProjectModal from './ProjectModal';
 import RepoMarquee from './RepoMarquee';
-import { FEATURED_PROJECTS } from '../../data/portfolioData';
+import { FEATURED_PROJECTS, GITHUB_REPOS } from '../../data/portfolioData';
 import { GithubIcon } from '../Icons';
 import { scrollToY } from '../../lib/scroll';
 import { workGlobe } from '../../lib/workGlobe';
@@ -13,8 +13,16 @@ const pad = (n) => String(n).padStart(2, '0');
 const N = FEATURED_PROJECTS.length;
 // Scroll distance spent on each project while the stage is pinned.
 const VH_PER_PROJECT = 90;
-// What each project's tiles on the globe say under its name.
-const TILE_KIND = { hireiq: 'AI pipeline', 'student-portal': 'JWT filter chain', 'google-forms-clone': 'JPA data model' };
+// Short tags for the other repos, shown as small nodes on the globe.
+const REPO_TAGS = {
+  orbit: 'orbit',
+  'spring-boot-redis-cache': 'redis',
+  GithubActions: 'ci/cd',
+  OAuth2: 'oauth2',
+  'springboot-docker-mysql': 'docker',
+  'Inspect-iq': 'inspect',
+  'neetcode-submissions': 'dsa',
+};
 
 const smoothstep = (t) => t * t * (3 - 2 * t);
 // Hold on each project for part of the scroll, then turn to the next one.
@@ -83,12 +91,62 @@ export default function Work() {
 
   // Tell the globe which projects it carries.
   useEffect(() => {
-    workGlobe.items = FEATURED_PROJECTS.map((p) => ({ name: p.name, kind: TILE_KIND[p.id] || '' }));
+    workGlobe.items = FEATURED_PROJECTS.map((p) => ({ name: p.name }));
+    workGlobe.repos = GITHUB_REPOS.map((r) => REPO_TAGS[r.name]).filter(Boolean);
   }, []);
 
   useEffect(() => {
     workGlobe.active = active;
   }, [active]);
+
+  // Tether: a glowing curve from the locked project on the globe to its preview card, with a
+  // pulse travelling along it (the preview is "fetched" from the globe).
+  const tetherRef = useRef(null);
+  const previewRef = useRef(null);
+  useEffect(() => {
+    const svg = tetherRef.current;
+    if (!svg || !running || !pinned) return undefined;
+    const [glow, line, dot, end] = svg.children;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0;
+    let alpha = 0;
+    const start = performance.now();
+    const loop = (now) => {
+      raf = requestAnimationFrame(loop);
+      const a = workGlobe.anchor;
+      const card = previewRef.current?.getBoundingClientRect();
+      alpha += ((a && card ? a.alpha : 0) - alpha) * 0.15;
+      svg.style.opacity = alpha.toFixed(3);
+      if (!a || !card || alpha < 0.01) return;
+      // From the edge of the node toward the card's top-left corner.
+      const bx = card.left + 2;
+      const by = card.top + card.height * 0.22;
+      const ang = Math.atan2(by - a.y, bx - a.x);
+      const ax = a.x + Math.cos(ang) * (a.r + 10);
+      const ay = a.y + Math.sin(ang) * (a.r + 10);
+      const c1x = ax + (bx - ax) * 0.15;
+      const c1y = by;
+      const c2x = ax;
+      const c2y = ay + (by - ay) * 0.6;
+      const d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} C ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}`;
+      glow.setAttribute('d', d);
+      line.setAttribute('d', d);
+      end.setAttribute('cx', bx.toFixed(1));
+      end.setAttribute('cy', by.toFixed(1));
+      const t = reduced ? 0.6 : (((now - start) / 1000) * 0.6) % 1;
+      const mt = 1 - t;
+      const px = mt * mt * mt * ax + 3 * mt * mt * t * c2x + 3 * mt * t * t * c1x + t * t * t * bx;
+      const py = mt * mt * mt * ay + 3 * mt * mt * t * c2y + 3 * mt * t * t * c1y + t * t * t * by;
+      dot.setAttribute('cx', px.toFixed(1));
+      dot.setAttribute('cy', py.toFixed(1));
+      dot.setAttribute('opacity', reduced ? '0' : Math.sin(t * Math.PI).toFixed(2));
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      svg.style.opacity = '0';
+    };
+  }, [running, pinned]);
 
   useEffect(() => {
     const el = pinRef.current;
@@ -228,7 +286,14 @@ export default function Work() {
             </article>
 
             <div className="work__globe" data-globe-anchor>
+              <svg ref={tetherRef} className="work__tether" aria-hidden="true">
+                <path className="work__tether-glow" />
+                <path className="work__tether-line" />
+                <circle className="work__tether-dot" r="4" />
+                <circle className="work__tether-end" r="3.5" />
+              </svg>
               <button
+                ref={previewRef}
                 type="button"
                 className="work__preview"
                 onClick={() => setOpenProject(current)}
