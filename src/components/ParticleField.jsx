@@ -93,7 +93,7 @@ export default function ParticleField() {
       return undefined; // No WebGL: the page still works, just without particles.
     }
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     renderer.setPixelRatio(pixelRatio);
 
     const scene = new THREE.Scene();

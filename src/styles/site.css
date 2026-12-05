@@ -792,7 +792,7 @@ main,
   letter-spacing: -0.025em;
   line-height: 1.15;
 }
-/* Work: pinned stage, details on the left, Flex Carousel on the right */
+/* Work: pinned stage, details on the left, a scroll-driven circular carousel on the right */
 .work__pin {
   position: relative;
 }
@@ -822,36 +822,12 @@ main,
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10%, #000 90%, transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0, #000 10%, #000 90%, transparent 100%);
 }
-.work__carousel .flex-carousel {
-  color: var(--ink);
-}
-.work__carousel .flex-carousel__title {
-  font-family: var(--sans);
-  font-size: 15px;
-}
 .work__hint {
   position: absolute;
   left: 12%;
   top: 0;
   z-index: 1;
   pointer-events: none;
-}
-.work__fallback {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  height: 100%;
-  overflow: auto;
-  padding: 0 var(--pad);
-}
-.work__fallback img {
-  width: 100%;
-  border-radius: 12px;
-  opacity: 0.6;
-}
-.work__fallback .is-active img {
-  opacity: 1;
-  outline: 2px solid var(--signal);
 }
 .work__detail {
   background: rgba(17, 17, 19, 0.72);
@@ -875,7 +851,16 @@ main,
   align-items: baseline;
   color: var(--ink-3);
   font-size: 13px;
-  transition: color 400ms ease;
+  padding: 6px 0;
+  transition: color 300ms ease;
+}
+.work__rail-item:hover {
+  color: var(--ink);
+}
+.work__rail-item:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 .work__rail-item.is-on {
   color: var(--ink);

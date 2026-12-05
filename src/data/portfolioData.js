@@ -110,7 +110,7 @@ export const FEATURED_PROJECTS = [
   {
     id: "hireiq",
     name: "HireIQ",
-    cover: asset("projects/hireiq-art.webp"),
+    cover: asset("projects/hireiq-card.webp"),
     title: "HireIQ — AI-Powered Job Assistant",
     tagline: "Full-stack AI Career Platform Built for Razorpay AI BuildAthon 2026",
     badge: "Featured / Hackathon 2026",
@@ -158,7 +158,7 @@ export const FEATURED_PROJECTS = [
   {
     id: "student-portal",
     name: "Student Portal",
-    cover: asset("projects/student-portal-art.webp"),
+    cover: asset("projects/student-portal-card.webp"),
     title: "Student Login Portal",
     tagline: "Stateless JWT Authentication with Spring Security",
     badge: "Backend Security / In Progress",
@@ -199,7 +199,7 @@ export const FEATURED_PROJECTS = [
   {
     id: "google-forms-clone",
     name: "Forms Clone",
-    cover: asset("projects/google-forms-clone-art.webp"),
+    cover: asset("projects/google-forms-clone-card.webp"),
     title: "Google Forms Clone",
     tagline: "Relational Data Model for a Survey App",
     badge: "Database Design / Early Stage",

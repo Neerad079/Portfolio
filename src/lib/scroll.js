@@ -37,6 +37,12 @@ export function setScrollLock(reason, locked) {
   else lenis.start();
 }
 
+/** Scroll the page to a y position, through Lenis when it is running. */
+export function scrollToY(y) {
+  if (lenis) lenis.scrollTo(y, { duration: 1.1 });
+  else window.scrollTo({ top: y, behavior: 'smooth' });
+}
+
 export function scrollToTop() {
   if (lenis) lenis.scrollTo(0, { immediate: true });
   else window.scrollTo(0, 0);
