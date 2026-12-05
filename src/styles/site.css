@@ -792,8 +792,7 @@ main,
   letter-spacing: -0.025em;
   line-height: 1.15;
 }
-/* Work: pinned stage, details on the left; on the right the particle globe turns with the scroll,
-   locks a project on its face and a tether pulls that project's preview out of it. */
+/* Work: pinned stage for the globe section (styles for its contents live in ag-work.css). */
 .work__pin {
   position: relative;
 }
@@ -801,12 +800,8 @@ main,
   padding-block: 24px 64px;
 }
 .work__pin.is-pinned .work__sticky {
-  position: sticky;
+  position: sticky; /* top is set inline from the stage height */
   top: 0;
-  height: 100vh;
-  display: flex;
-  align-items: center;
-  padding-block: 84px 28px;
 }
 .work__stage {
   display: grid;
@@ -814,91 +809,6 @@ main,
   gap: clamp(28px, 4vw, 64px);
   align-items: center;
   width: 100%;
-}
-.work__globe {
-  position: relative;
-  height: clamp(460px, 72vh, 740px);
-}
-.work__tether {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  opacity: 0;
-  overflow: visible;
-}
-.work__tether-glow {
-  fill: none;
-  stroke: rgba(252, 183, 0, 0.16);
-  stroke-width: 7;
-  stroke-linecap: round;
-}
-.work__tether-line {
-  fill: none;
-  stroke: var(--signal);
-  stroke-width: 1.3;
-  stroke-dasharray: 4 5;
-}
-.work__tether-dot,
-.work__tether-end {
-  fill: var(--signal);
-}
-.work__preview {
-  position: absolute;
-  right: 0;
-  bottom: 4%;
-  width: min(390px, 62%);
-  aspect-ratio: 4 / 3;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  perspective: 900px;
-  border-radius: 14px;
-}
-.work__preview:focus-visible {
-  outline: 2px solid var(--signal);
-  outline-offset: 6px;
-}
-.work__preview-card {
-  position: absolute;
-  inset: 0;
-  transform-origin: 0 22%; /* grows out of the tether's end */
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--bg-2);
-  box-shadow:
-    0 0 0 1px rgba(252, 183, 0, 0.55),
-    0 30px 70px -24px rgba(0, 0, 0, 0.85),
-    0 10px 60px -18px rgba(252, 183, 0, 0.22);
-  /* Resting inside the globe: far back, small, soft. */
-  opacity: 0;
-  transform: translate3d(0, 0, -520px) scale(0.3);
-  filter: blur(6px);
-  transition:
-    opacity 0.3s ease,
-    transform 0.4s cubic-bezier(0.55, 0, 0.75, 0.2),
-    filter 0.3s ease;
-  pointer-events: none;
-}
-.work__preview-card.is-active {
-  /* Pulled out of the globe toward the viewer. */
-  opacity: 1;
-  transform: none;
-  filter: none;
-  transition:
-    opacity 0.45s ease 0.18s,
-    transform 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.18s,
-    filter 0.5s ease 0.18s;
-}
-.work__preview:hover .work__preview-card.is-active {
-  translate: 0 -4px;
-}
-.work__preview-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 .work__hint {
   position: absolute;
@@ -1819,12 +1729,6 @@ html.js-reveal .section-label.is-in .section-label__rule {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .work__preview-card,
-  .work__preview-card.is-active {
-    transition: opacity 0.2s ease;
-    transform: none;
-    filter: none;
-  }
 
   .work__swap {
     animation: none;
@@ -1900,20 +1804,6 @@ html.js-reveal .section-label.is-in .section-label__rule {
   .toolkit__head {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .work__globe {
-    order: -1; /* preview above the details on small screens */
-    height: auto;
-    padding-block: 16px 8px;
-  }
-  .work__preview {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    width: 100%;
-  }
-  .work__tether {
-    display: none;
   }
   .work__stage {
     grid-template-columns: 1fr;
@@ -2005,5 +1895,17 @@ html.js-reveal .section-label.is-in .section-label__rule {
   }
   .work__hint {
     display: none;
+  }
+}
+
+/* Globe section previews: on narrow screens the 4:3 preview fills the panel width instead of a fixed height. */
+@media (max-width: 640px) {
+  .ag-work #sim-canvas {
+    width: 100% !important;
+    height: auto !important;
+  }
+  /* four metric columns truncate on a phone; two keep every value readable */
+  .ag-work #active-panel dl.grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

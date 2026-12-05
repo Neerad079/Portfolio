@@ -2,8 +2,6 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { buildTargets } from '../three/shapes';
 import { shouldPlayLoader, LOADER_MS } from './site/Loader';
-import { workGlobe } from '../lib/workGlobe';
-import { createWorkGlobe, goalFor, FEATURED_COUNT } from '../three/workGlobeNodes';
 
 /**
  * One fixed full-screen particle canvas behind the page.
@@ -21,8 +19,8 @@ export const SCENES = {
   // Halo ring around the Orbit cover card on the left.
   experience:   { shape: 'orbit', x: -0.3,  y: -0.02, h: 0.62, rot: [0.26, 0.3, 0.1],  opacity: 0.7 },
   architecture: { shape: 'stack', x: -0.26, y: 0.1,   h: 0.4,  rot: [0.42, -0.62, 0],  opacity: 0.95 },
-  // Selected Work: the globe carries the project constellation beside the preview (x follows [data-globe-anchor]).
-  projects:     { shape: 'globe', x: 0.2,   y: -0.03, h: 0.74, rot: [0.2, 0.4, 0],     opacity: 0.5 },
+  // Selected Work draws its own globe (components/site/work), so the field fades out there.
+  projects:     { shape: 'globe', x: 0.0,   y: -0.04, h: 0.8,  rot: [0.2, 0.4, 0],     opacity: 0 },
   paper:        { shape: 'globe', x: 0.0,   y: -0.04, h: 0.8,  rot: [0.2, 0.4, 0],     opacity: 0 },
   contact:      { shape: 'nr',    x: 0.32,  y: 0.15,  h: 0.26, rot: [-0.08, -0.38, 0], opacity: 0.9 },
   // Loader start: wide loose dust at world scale.
@@ -34,7 +32,7 @@ const MOBILE_OVERRIDES = {
   about:        { x: 0.18, h: 0.4, opacity: 0.25 },
   experience:   { x: 0, y: -0.1, h: 0.5, opacity: 0.22 },
   architecture: { x: 0, y: 0.18, h: 0.26, opacity: 0.4 },
-  projects:     { x: 0.1, h: 0.4, opacity: 0.15 },
+  projects:     { x: 0.1, h: 0.4, opacity: 0 },
   contact:      { x: 0.2, y: 0.3, h: 0.14, opacity: 0 },
 };
 
@@ -137,11 +135,6 @@ export default function ParticleField() {
     const points = new THREE.Points(geometry, material);
     scene.add(points);
 
-    // ---- Selected Work: project constellation on the globe (see three/workGlobeNodes.js).
-    const workNodes = createWorkGlobe();
-    points.add(workNodes.group); // shares the globe's position, scale and rotation
-    points.renderOrder = 1;
-
     const viewSize = () => {
       const h = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       return { w: h * camera.aspect, h };
@@ -150,13 +143,7 @@ export default function ParticleField() {
     /** Scene name -> concrete transform for the current viewport. */
     const resolve = (name) => {
       const sceneCfg = SCENES[name] || SCENES.hero;
-      const cfg = isSmall() ? { ...sceneCfg, ...(MOBILE_OVERRIDES[name] || {}) } : { ...sceneCfg };
-      if (name === 'projects' && !isSmall()) {
-        // Centre the globe on the Work slot so the locked project and the preview card share it.
-        const anchor = document.querySelector('[data-globe-anchor]');
-        const r = anchor?.getBoundingClientRect();
-        if (r && r.width) cfg.x = (r.left + r.width / 2) / window.innerWidth - 0.5;
-      }
+      const cfg = isSmall() ? { ...sceneCfg, ...(MOBILE_OVERRIDES[name] || {}) } : sceneCfg;
       const view = viewSize();
       return {
         shape: cfg.shape,
@@ -265,69 +252,27 @@ export default function ParticleField() {
 
     let raf = 0;
     const t0 = performance.now();
-    // Globe turn for Selected Work: `turnWeight` hands rotation over to the scroll position,
-    // `nodeWeight` fades the constellation in once the globe has formed.
-    let turnWeight = 0;
-    let nodeWeight = 0;
-    let zoom = 0; // InfiniteMenu-style pull-back while the globe is turning
-    let last = t0;
-    const goals = Array.from({ length: FEATURED_COUNT }, (_, i) => goalFor(i));
-    const qGlobe = goals[0].clone();
-    const qPrev = qGlobe.clone();
-    const qWanted = new THREE.Quaternion();
-    const qNormal = new THREE.Quaternion();
-    const qSway = new THREE.Quaternion();
-    const eul = new THREE.Euler();
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       if (document.hidden) return;
       if (morph) stepMorph(now);
 
       const t = (now - t0) / 1000;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
       const live = reducedMotion ? 0 : 1;
-      const inProjects = activeScene === 'projects' && !introRunning;
-      const ease = (k) => 1 - Math.exp(-k * dt);
-      turnWeight += ((inProjects ? 1 : 0) - turnWeight) * ease(2.5);
-      nodeWeight += ((inProjects && !morph && !isSmall() ? 1 : 0) - nodeWeight) * ease(3);
-      // Scroll position -> a point on the 3D arc between two projects' front rotations.
-      const pos = Math.min(FEATURED_COUNT - 1, Math.max(0, workGlobe.position));
-      const k = Math.min(FEATURED_COUNT - 2, Math.floor(pos));
-      qWanted.copy(goals[k]).slerp(goals[k + 1], pos - k);
-      qPrev.copy(qGlobe);
-      if (reducedMotion) qGlobe.copy(qWanted);
-      else qGlobe.slerp(qWanted, ease(6.8));
-      const angVel = qPrev.angleTo(qGlobe) / Math.max(dt, 0.001);
-      const remaining = qGlobe.angleTo(qWanted);
-      zoom += (Math.min(1, angVel * 0.6 + remaining * 0.8) - zoom) * ease(7);
-      // Settled on a project: close to the scroll's rotation and resting on a project's own front.
-      const onProject = Math.abs(pos - Math.round(pos)) < 0.02;
-      const settled = remaining < 0.05 && angVel < 0.2 && onProject;
       pointer.sx += (pointer.x - pointer.sx) * 0.04;
       pointer.sy += (pointer.y - pointer.sy) * 0.04;
       const scrollSpin = window.scrollY * 0.00022;
 
-      points.scale.setScalar(base.scale * (1 - 0.14 * zoom * turnWeight));
+      points.scale.setScalar(base.scale);
       points.position.set(base.pos[0] + pointer.sx * 0.25 * live, base.pos[1] - pointer.sy * 0.18 * live, 0);
-      eul.set(
+      points.rotation.set(
         base.rot[0] + (Math.sin(t * 0.21) * 0.035 + pointer.sy * 0.06) * live,
         base.rot[1] + (Math.sin(t * 0.17) * 0.08 + pointer.sx * 0.1 + scrollSpin) * live,
         base.rot[2]
       );
-      qNormal.setFromEuler(eul);
-      if (turnWeight > 0.001) {
-        // Globe mode: the scroll-driven rotation plus a small living sway.
-        eul.set((Math.cos(t * 0.42) * 0.018 + pointer.sy * 0.05) * live, (Math.sin(t * 0.55) * 0.022 + pointer.sx * 0.07) * live, 0);
-        qSway.setFromEuler(eul).multiply(qGlobe);
-        points.quaternion.copy(qNormal).slerp(qSway, turnWeight);
-      } else {
-        points.quaternion.copy(qNormal);
-      }
-      workNodes.update({ camera, parent: points, weight: nodeWeight, still: settled, time: t, dt, reduced: reducedMotion });
       material.uniforms.uOpacity.value = base.opacity;
       material.uniforms.uTime.value = t * live;
-      if (base.opacity > 0.001 || workNodes.group.visible) renderer.render(scene, camera);
+      if (base.opacity > 0.001) renderer.render(scene, camera);
       else renderer.clear();
     };
     raf = requestAnimationFrame(frame);
@@ -340,7 +285,6 @@ export default function ParticleField() {
       cancelAnimationFrame(raf);
       geometry.dispose();
       material.dispose();
-      workNodes.dispose();
       renderer.dispose();
     };
   }, []);
