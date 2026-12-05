@@ -1,40 +1,97 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ArrowUpRight } from 'lucide-react';
+import { X, ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { GithubIcon } from '../Icons';
 import { setScrollLock } from '../../lib/scroll';
 
 const humanize = (key) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+const pad = (n) => String(n).padStart(2, '0');
 
-export default function ProjectModal({ project, onClose }) {
+export default function ProjectModal({ project, onClose, variant = 'modal', index, total, onStep }) {
   const closeRef = useRef(null);
+  const sheetRef = useRef(null);
+  const prevFocusRef = useRef(null);
 
   useEffect(() => {
     if (!project) return undefined;
+    prevFocusRef.current = document.activeElement;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     setScrollLock('modal', true);
     closeRef.current?.focus();
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      else if (onStep && e.key === 'ArrowLeft') onStep(-1);
+      else if (onStep && e.key === 'ArrowRight') onStep(1);
+    };
     window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
       setScrollLock('modal', false);
       window.removeEventListener('keydown', onKey);
+      prevFocusRef.current?.focus?.();
     };
-  }, [project, onClose]);
+  }, [Boolean(project), onClose, onStep]);
+
+  useEffect(() => {
+    if (sheetRef.current) sheetRef.current.scrollTop = 0;
+  }, [project?.id]);
 
   if (!project) return null;
   const [name, ...rest] = project.title.split(' — ');
+  const isDrawer = variant === 'drawer';
 
   return createPortal(
-    <div className="modal" data-lenis-prevent onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div className="modal__sheet" onClick={(e) => e.stopPropagation()}>
+    <div
+      className={`modal ${isDrawer ? 'modal--drawer' : ''}`}
+      data-lenis-prevent
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      <div ref={sheetRef} className="modal__sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal__bar">
-          <span className="meta meta--dim">Case study · {project.date}</span>
-          <button ref={closeRef} className="pill" onClick={onClose} aria-label="Close case study">
-            Close <X size={14} />
-          </button>
+          <span className="meta meta--dim">
+            {index !== undefined && total ? (
+              <>
+                <span className="modal__counter">
+                  {pad(index + 1)} / {pad(total)}
+                </span>{' '}
+                ·{' '}
+              </>
+            ) : (
+              'Case study · '
+            )}
+            {project.date}
+          </span>
+          <div className="modal__bar-actions">
+            {onStep && (
+              <>
+                <button
+                  type="button"
+                  className="work__icon-btn"
+                  onClick={() => onStep(-1)}
+                  aria-label="Previous case study"
+                  title="Previous (←)"
+                >
+                  <ArrowLeft size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="work__icon-btn"
+                  onClick={() => onStep(1)}
+                  aria-label="Next case study"
+                  title="Next (→)"
+                >
+                  <ArrowRight size={14} />
+                </button>
+              </>
+            )}
+            <button ref={closeRef} className="pill" onClick={onClose} aria-label="Close case study">
+              Close <X size={14} />
+            </button>
+          </div>
         </div>
 
         <header className="modal__head">

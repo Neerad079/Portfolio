@@ -3,7 +3,15 @@ import * as THREE from 'three';
 import { buildTargets } from '../three/shapes';
 import { shouldPlayLoader, LOADER_MS } from './site/Loader';
 import { workGlobe } from '../lib/workGlobe';
-import { createWorkGlobe, goalFor, FEATURED_COUNT } from '../three/workGlobeNodes';
+import {
+  createWorkGlobe,
+  goalFor,
+  goalForRepo,
+  featuredDir,
+  repoDir,
+  FEATURED_COUNT,
+  REPO_SLOT_COUNT,
+} from '../three/workGlobeNodes';
 
 /**
  * One fixed full-screen particle canvas behind the page.
@@ -34,7 +42,7 @@ const MOBILE_OVERRIDES = {
   about:        { x: 0.18, h: 0.4, opacity: 0.25 },
   experience:   { x: 0, y: -0.1, h: 0.5, opacity: 0.22 },
   architecture: { x: 0, y: 0.18, h: 0.26, opacity: 0.4 },
-  projects:     { x: 0.1, h: 0.4, opacity: 0.15 },
+  projects:     { x: 0.0, y: 0.12, h: 0.48, opacity: 0.34 },
   contact:      { x: 0.2, y: 0.3, h: 0.14, opacity: 0 },
 };
 
@@ -152,10 +160,10 @@ export default function ParticleField() {
       const sceneCfg = SCENES[name] || SCENES.hero;
       const cfg = isSmall() ? { ...sceneCfg, ...(MOBILE_OVERRIDES[name] || {}) } : { ...sceneCfg };
       if (name === 'projects' && !isSmall()) {
-        // Centre the globe on the Work slot so the locked project and the preview card share it.
+        // Centre the globe cleanly in the right Split Orbital Fetch slot, slightly left of the floating preview.
         const anchor = document.querySelector('[data-globe-anchor]');
         const r = anchor?.getBoundingClientRect();
-        if (r && r.width) cfg.x = (r.left + r.width / 2) / window.innerWidth - 0.5;
+        if (r && r.width) cfg.x = (r.left + r.width * 0.47) / window.innerWidth - 0.5;
       }
       const view = viewSize();
       return {
@@ -272,12 +280,52 @@ export default function ParticleField() {
     let zoom = 0; // InfiniteMenu-style pull-back while the globe is turning
     let last = t0;
     const goals = Array.from({ length: FEATURED_COUNT }, (_, i) => goalFor(i));
+    const repoGoals = Array.from({ length: REPO_SLOT_COUNT }, (_, k) => goalForRepo(k));
     const qGlobe = goals[0].clone();
     const qPrev = qGlobe.clone();
     const qWanted = new THREE.Quaternion();
     const qNormal = new THREE.Quaternion();
     const qSway = new THREE.Quaternion();
+    const qStepX = new THREE.Quaternion();
+    const qStepY = new THREE.Quaternion();
+    const axisX = new THREE.Vector3(1, 0, 0);
+    const axisY = new THREE.Vector3(0, 1, 0);
+    const probe = new THREE.Vector3();
     const eul = new THREE.Euler();
+
+    const snapAfterDrag = () => {
+      let bestFeat = 0;
+      let bestFeatZ = -Infinity;
+      for (let i = 0; i < FEATURED_COUNT; i++) {
+        probe.copy(featuredDir(i)).applyQuaternion(qGlobe);
+        if (probe.z > bestFeatZ) {
+          bestFeatZ = probe.z;
+          bestFeat = i;
+        }
+      }
+      if (workGlobe.showRepos && workGlobe.repos.length) {
+        let bestRepo = -1;
+        let bestRepoZ = -Infinity;
+        const limit = Math.min(workGlobe.repos.length, REPO_SLOT_COUNT);
+        for (let k = 0; k < limit; k++) {
+          probe.copy(repoDir(k)).applyQuaternion(qGlobe);
+          if (probe.z > bestRepoZ) {
+            bestRepoZ = probe.z;
+            bestRepo = k;
+          }
+        }
+        if (bestRepo >= 0 && bestRepoZ > 0.89 && bestRepoZ > bestFeatZ) {
+          workGlobe.focusRepoIdx = bestRepo;
+          workGlobe.freeSpin = true;
+          workGlobe.onSnapRepo?.(workGlobe.repos[bestRepo], bestRepo);
+          return;
+        }
+      }
+      workGlobe.focusRepoIdx = -1;
+      workGlobe.freeSpin = false;
+      workGlobe.onSnapFeatured?.(bestFeat);
+    };
+
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       if (document.hidden) return;
@@ -290,20 +338,57 @@ export default function ParticleField() {
       const inProjects = activeScene === 'projects' && !introRunning;
       const ease = (k) => 1 - Math.exp(-k * dt);
       turnWeight += ((inProjects ? 1 : 0) - turnWeight) * ease(2.5);
-      nodeWeight += ((inProjects && !morph && !isSmall() ? 1 : 0) - nodeWeight) * ease(3);
-      // Scroll position -> a point on the 3D arc between two projects' front rotations.
+      const targetNodeWeight = inProjects && !morph ? (isSmall() ? 0.55 : 1) : 0;
+      nodeWeight += (targetNodeWeight - nodeWeight) * ease(3);
+
+      // Scroll-driven target quaternion between consecutive featured vertices.
       const pos = Math.min(FEATURED_COUNT - 1, Math.max(0, workGlobe.position));
       const k = Math.min(FEATURED_COUNT - 2, Math.floor(pos));
       qWanted.copy(goals[k]).slerp(goals[k + 1], pos - k);
       qPrev.copy(qGlobe);
-      if (reducedMotion) qGlobe.copy(qWanted);
-      else qGlobe.slerp(qWanted, ease(6.8));
+
+      let settled = false;
+      if (inProjects && workGlobe.dragging) {
+        if (workGlobe.dragDeltaX !== 0 || workGlobe.dragDeltaY !== 0) {
+          qStepY.setFromAxisAngle(axisY, workGlobe.dragDeltaX);
+          qStepX.setFromAxisAngle(axisX, workGlobe.dragDeltaY);
+          qGlobe.premultiply(qStepX).premultiply(qStepY).normalize();
+          workGlobe.dragDeltaX = 0;
+          workGlobe.dragDeltaY = 0;
+        }
+      } else if (inProjects && workGlobe.freeSpin) {
+        if (workGlobe.focusRepoIdx >= 0 && workGlobe.focusRepoIdx < repoGoals.length) {
+          const rg = repoGoals[workGlobe.focusRepoIdx];
+          if (reducedMotion) qGlobe.copy(rg);
+          else qGlobe.slerp(rg, ease(7.2));
+        } else {
+          const speed = Math.hypot(workGlobe.velX, workGlobe.velY);
+          if (speed > 0.0014) {
+            qStepY.setFromAxisAngle(axisY, workGlobe.velX);
+            qStepX.setFromAxisAngle(axisX, workGlobe.velY);
+            qGlobe.premultiply(qStepX).premultiply(qStepY).normalize();
+            const damp = Math.exp(-4.2 * dt);
+            workGlobe.velX *= damp;
+            workGlobe.velY *= damp;
+          } else {
+            workGlobe.velX = 0;
+            workGlobe.velY = 0;
+            snapAfterDrag();
+          }
+        }
+      } else {
+        if (reducedMotion) qGlobe.copy(qWanted);
+        else qGlobe.slerp(qWanted, ease(6.8));
+      }
+
       const angVel = qPrev.angleTo(qGlobe) / Math.max(dt, 0.001);
-      const remaining = qGlobe.angleTo(qWanted);
-      zoom += (Math.min(1, angVel * 0.6 + remaining * 0.8) - zoom) * ease(7);
-      // Settled on a project: close to the scroll's rotation and resting on a project's own front.
-      const onProject = Math.abs(pos - Math.round(pos)) < 0.02;
-      const settled = remaining < 0.05 && angVel < 0.2 && onProject;
+      const remaining = workGlobe.freeSpin ? 0 : qGlobe.angleTo(qWanted);
+      const dragBoost = workGlobe.dragging ? 0.35 : 0;
+      zoom += (Math.min(1, angVel * 0.55 + remaining * 0.75 + dragBoost) - zoom) * ease(7);
+      workGlobe.spinning = workGlobe.dragging || angVel > 0.65;
+
+      const onProject = Math.abs(pos - Math.round(pos)) < 0.025;
+      settled = !workGlobe.dragging && !workGlobe.freeSpin && remaining < 0.05 && angVel < 0.22 && onProject;
       pointer.sx += (pointer.x - pointer.sx) * 0.04;
       pointer.sy += (pointer.y - pointer.sy) * 0.04;
       const scrollSpin = window.scrollY * 0.00022;
@@ -317,8 +402,12 @@ export default function ParticleField() {
       );
       qNormal.setFromEuler(eul);
       if (turnWeight > 0.001) {
-        // Globe mode: the scroll-driven rotation plus a small living sway.
-        eul.set((Math.cos(t * 0.42) * 0.018 + pointer.sy * 0.05) * live, (Math.sin(t * 0.55) * 0.022 + pointer.sx * 0.07) * live, 0);
+        const swayAmp = workGlobe.dragging ? 0 : 1;
+        eul.set(
+          (Math.cos(t * 0.42) * 0.018 + pointer.sy * 0.045 * swayAmp) * live,
+          (Math.sin(t * 0.55) * 0.022 + pointer.sx * 0.06 * swayAmp) * live,
+          0
+        );
         qSway.setFromEuler(eul).multiply(qGlobe);
         points.quaternion.copy(qNormal).slerp(qSway, turnWeight);
       } else {
