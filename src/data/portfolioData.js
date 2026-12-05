@@ -110,7 +110,7 @@ export const FEATURED_PROJECTS = [
   {
     id: "hireiq",
     name: "HireIQ",
-    cover: asset("projects/hireiq.webp"),
+    cover: asset("projects/hireiq-art.webp"),
     title: "HireIQ — AI-Powered Job Assistant",
     tagline: "Full-stack AI Career Platform Built for Razorpay AI BuildAthon 2026",
     badge: "Featured / Hackathon 2026",
@@ -158,7 +158,7 @@ export const FEATURED_PROJECTS = [
   {
     id: "student-portal",
     name: "Student Portal",
-    cover: asset("projects/student-portal.webp"),
+    cover: asset("projects/student-portal-art.webp"),
     title: "Student Login Portal",
     tagline: "Stateless JWT Authentication with Spring Security",
     badge: "Backend Security / In Progress",
@@ -199,7 +199,7 @@ export const FEATURED_PROJECTS = [
   {
     id: "google-forms-clone",
     name: "Forms Clone",
-    cover: asset("projects/google-forms-clone.webp"),
+    cover: asset("projects/google-forms-clone-art.webp"),
     title: "Google Forms Clone",
     tagline: "Relational Data Model for a Survey App",
     badge: "Database Design / Early Stage",
@@ -241,7 +241,7 @@ export const FEATURED_PROJECTS = [
 export const ORBIT_PROJECT = {
   id: "orbit-employee-lifecycle",
   name: "Orbit",
-  cover: asset("projects/orbit.webp"),
+  cover: asset("projects/orbit-art.webp"),
   title: "Orbit — Employee Lifecycle Portal",
   tagline: "Onboarding-to-Offboarding HR Platform with Enforced Lifecycle State Machines",
   badge: "Internship / Khichad Technologies",

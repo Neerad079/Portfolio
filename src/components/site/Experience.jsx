@@ -31,7 +31,7 @@ export default function Experience() {
 
               <div className="job__grid">
                 <figure className="job__cover" data-reveal>
-                  <img src={p.cover} alt={`${p.name} project cover`} loading="lazy" width="1200" height="1500" />
+                  <img src={p.cover} alt={`${p.name} project cover`} loading="lazy" width="1200" height="880" />
                   <figcaption className="meta meta--dim">Built here: {p.title}</figcaption>
                 </figure>
 
