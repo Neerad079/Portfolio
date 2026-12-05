@@ -7,15 +7,15 @@ export const ARCH_TABS = [
     system: 'AI-Resume-Analyzer (Spring Boot 3.3 + NVIDIA Nemotron)',
     systemShort: 'HireIQ • Spring Boot + NVIDIA',
     codeFile: 'AnalysisService.java',
-    summary: 'Sub-3s Prompt Orchestration Pipeline',
+    summary: 'Prompt Orchestration Pipeline',
     liveUrl: 'https://hireiq.neerad.tech/',
     flow: [
       { step: '1. Ingestion', desc: 'React 19 SPA sends candidate resume text and target JD to /api/analysis/match' },
-      { step: '2. Security Gate', desc: 'JwtAuthFilter validates Bearer token and authenticates request in SecurityContext' },
+      { step: '2. Security Gate', desc: 'Analysis routes are open; JwtAuthFilter guards saved history and resumes with a Bearer token' },
       { step: '3. Prompt Engineering', desc: 'AnalysisService injects sanitized inputs into strict RECRUITER_PROMPT JSON schema' },
       { step: '4. NVIDIA Nemotron API', desc: 'AiService sends payload to NVIDIA Nemotron requesting raw structured JSON' },
       { step: '5. Jackson Deserialization', desc: 'Maps response into MatchResponse DTO containing matchScore, missingSkills & atsFlags' },
-      { step: '6. Persistence', desc: 'HistoryService asynchronously logs analysis result into MySQL 8.0' },
+      { step: '6. Persistence', desc: 'Signed-in users save results through /api/history/save into MySQL 8.0' },
     ],
     code: `// HireIQ: AnalysisService.java
 @Service
@@ -57,7 +57,7 @@ public class AnalysisService {
     id: 'security',
     label: 'Spring Security Filter',
     shortLabel: 'Spring Security',
-    system: 'HireIQ & Student Portal Stateless Auth Chain',
+    system: 'HireIQ Stateless Auth Chain',
     systemShort: 'HireIQ • Stateless Auth Chain',
     codeFile: 'JwtAuthFilter.java',
     summary: 'Stateless JWT Filter Chain Architecture',
@@ -69,7 +69,7 @@ public class AnalysisService {
       { step: '5. Context Set', desc: 'UsernamePasswordAuthenticationToken configured in SecurityContextHolder' },
       { step: '6. Route Guard', desc: 'Controller endpoints enforce authenticated access or role requirements' },
     ],
-    code: `// HireIQ & Student Portal: JwtAuthFilter.java
+    code: `// HireIQ: JwtAuthFilter.java (simplified)
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -109,43 +109,53 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 }`,
   },
   {
-    id: 'database',
-    label: 'Transactional DAO & Schema',
-    shortLabel: 'Database DAO',
-    system: 'Google Forms Clone (Hibernate ORM + MySQL 8.0)',
-    systemShort: 'Forms Clone • Hibernate ORM',
-    codeFile: 'FormDAOImpl.java',
-    summary: 'Normalized 4-Entity Schema with Programmatic Rollback',
+    id: 'lifecycle',
+    label: 'Lifecycle State Machine',
+    shortLabel: 'State Machine',
+    system: 'Orbit (Spring Boot 4 + Flyway + MySQL 8)',
+    systemShort: 'Orbit • Spring Boot 4',
+    codeFile: 'OnboardingService.java',
+    summary: 'Enforced Employee Lifecycle with Automatic Promotion',
     flow: [
-      { step: '1. Form Definition', desc: 'Dynamic schema supports text, multiple choice, & checkboxes' },
-      { step: '2. SessionFactory', desc: 'Thread-safe Singleton SessionFactory provides active session' },
-      { step: '3. Transaction Begin', desc: 'Programmatic transaction.begin() with strict try-catch-finally block' },
-      { step: '4. Cascading Persistence', desc: 'Form -> Questions -> Options cascade safely with foreign key constraints' },
-      { step: '5. Failure Guard', desc: 'On SQL/Validation exception, automatic transaction.rollback() triggers' },
-      { step: '6. Aggregated Retrieval', desc: 'HQL GROUP BY queries compute respondent distribution in 1 roundtrip' },
+      { step: '1. HR Creates Employee', desc: 'Employee starts in ONBOARDING with tasks generated from a template' },
+      { step: '2. Employee Completes Task', desc: 'Task moves TODO to DONE; identity comes from the session, never the client' },
+      { step: '3. HR Verifies', desc: '@PreAuthorize(HR) and a self-verification guard; TaskStatus.canTransitionTo() rejects invalid jumps' },
+      { step: '4. Transaction', desc: '@Transactional: verify the task and count unverified tasks in one unit of work' },
+      { step: '5. Auto-Promotion', desc: 'When every task is VERIFIED, the employee moves ONBOARDING to ACTIVE' },
+      { step: '6. Audit and Notify', desc: 'AuditService records ONBOARDING_COMPLETED; optional email never rolls back the change' },
     ],
-    code: `// Google Forms Clone: FormDAOImpl.java
-public class FormDAOImpl implements FormDAO {
-    private final SessionFactory sessionFactory = HibernateUtil.getSessionFactory();
+    code: `// Orbit: OnboardingService.java (trimmed)
+@Transactional
+@PreAuthorize("hasRole('HR')")
+public OnboardingTaskResponse verifyTask(Long taskId) {
+    CustomUserDetails verifier = currentUserService.getCurrentUser();
+    OnboardingTask task = taskRepository.findWithDetailsById(taskId)
+            .orElseThrow(() -> new ResourceNotFoundException("Onboarding task with id " + taskId + " not found"));
 
-    @Override
-    public boolean saveFormWithQuestions(Form form, List<Question> questions) {
-        Transaction tx = null;
-        try (Session session = sessionFactory.openSession()) {
-            tx = session.beginTransaction();
-            session.persist(form);
-            for (Question q : questions) {
-                q.setForm(form);
-                session.persist(q);
-            }
-            tx.commit();
-            return true;
-        } catch (HibernateException ex) {
-            if (tx != null && tx.isActive()) tx.rollback();
-            logger.error("Transaction rolled back safely: {}", ex.getMessage());
-            return false;
+    if (verifier.getEmployeeId() != null
+            && verifier.getEmployeeId().equals(task.getEmployee().getEmployeeId())) {
+        throw new AccessDeniedException("You cannot verify your own onboarding tasks");
+    }
+    if (!task.getStatus().canTransitionTo(TaskStatus.VERIFIED)) {
+        throw new InvalidStateException("Task must be DONE before HR can verify it");
+    }
+
+    task.setStatus(TaskStatus.VERIFIED);
+    OnboardingTask saved = taskRepository.save(task);
+
+    Employee employee = saved.getEmployee();
+    if (employee.getStatus() == EmployeeStatus.ONBOARDING) {
+        long totalTasks = taskRepository.countByEmployee_EmployeeId(employee.getEmployeeId());
+        long unverifiedTasks = taskRepository.countByEmployee_EmployeeIdAndStatusNot(
+                employee.getEmployeeId(), TaskStatus.VERIFIED);
+        if (totalTasks > 0 && unverifiedTasks == 0) {
+            employee.setStatus(EmployeeStatus.ACTIVE);
+            employeeRepository.save(employee);
+            auditService.record(AuditAction.ONBOARDING_COMPLETED, "EMPLOYEE",
+                    employee.getEmployeeId(), "All " + totalTasks + " onboarding tasks verified");
         }
     }
+    return OnboardingMapper.toTaskResponse(saved);
 }`,
   },
 ];

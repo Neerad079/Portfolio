@@ -31,7 +31,7 @@ Built with a performance-first mindset using **React 19**, **Vite 6**, and moder
 
 - **⚡ Interactive TechText Glyph Canvas:** Interactive physics-driven intro headline with dashed letter reveals, real-time bounding box inspection, and spring physics.
 - **🛫 Mechanical Split-Flap Text Display:** Airport-style split-flap flip display cycling through core engineering pillars (`PRODUCTION-GRADE`, `HIGH-THROUGHPUT`, `FAULT-TOLERANT`, `MISSION-CRITICAL`, `ENTERPRISE-SCALE`).
-- **🏛️ Interactive Architecture Deep Dive:** Inspect actual backend code flows for HireIQ's prompt orchestration (`AnalysisService.java`), stateless JWT security chain (`JwtAuthFilter.java`), and transaction-safe ORM persistence (`FormDAOImpl.java`).
+- **🏛️ Interactive Architecture Deep Dive:** Inspect actual backend code flows for HireIQ's prompt orchestration (`AnalysisService.java`), stateless JWT security chain (`JwtAuthFilter.java`), and Orbit's employee lifecycle state machine (`OnboardingService.java`).
 - **🃏 Inspira-UI CardStack:** Sticky scroll-animated card stack highlighting verified projects: [HireIQ](https://hireiq.neerad.tech/) (Razorpay AI BuildAthon 2026), Urban Heat Mitigation (ISRO Hackathon 2026), Student Login Portal, and Google Forms Clone.
 - **✉️ Working Web3Forms Contact Form:** In-browser contact form delivered straight to inbox (`neeradsramesh@gmail.com`) with honeypot spam protection, client validation, loading state, and build-time fallback.
 - **🛹 Silky Smooth Scrolling:** Powered by **Lenis** smooth scroll momentum and synchronized with **GSAP ScrollTrigger**.

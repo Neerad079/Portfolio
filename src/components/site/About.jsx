@@ -40,8 +40,9 @@ export default function About() {
             </p>
             <p data-reveal data-reveal-delay="1">
               Most recently I built <strong>HireIQ</strong> for the Razorpay AI BuildAthon 2026, wiring an NVIDIA Nemotron
-              pipeline into a Spring Boot backend that scores a resume in under three seconds. I treat engineering as contract
-              integrity: every DTO validated, every transaction rollback-safe, every sensitive endpoint behind stateless auth.
+              pipeline into a Spring Boot backend that scores a resume against a job description. During my internship at
+              Khichad Technologies I built Orbit, an employee lifecycle portal with enforced state machines, Flyway-owned
+              schema and 30+ test classes.
             </p>
           </div>
 
