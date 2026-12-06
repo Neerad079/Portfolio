@@ -1,9 +1,62 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ArrowRight } from 'lucide-react';
 import { SectionLabel } from './common';
 import ProjectModal from './ProjectModal';
 import { GithubIcon } from '../Icons';
 import { EXPERIENCE } from '../../data/portfolioData';
+import { ORBIT_PREVIEW } from '../../three/projectPreviews';
+
+/** Orbit's "how it works" loop: plays while on screen, one complete frame under reduced motion. */
+function OrbitPreview() {
+  const canvasRef = useRef(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext('2d');
+    let P = ORBIT_PREVIEW;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Phones get a portrait box (see .job__preview in site.css) and the stacked layout.
+    const fit = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      P = canvas.clientHeight > canvas.clientWidth ? ORBIT_PREVIEW.portrait : ORBIT_PREVIEW;
+      canvas.width = Math.round(canvas.clientWidth * dpr);
+      canvas.height = Math.round(canvas.clientHeight * dpr);
+    };
+    const draw = (time) => {
+      ctx.setTransform(canvas.width / P.w, 0, 0, canvas.height / P.h, 0, 0);
+      P.draw(ctx, time);
+    };
+    let raf = 0;
+    let start = 0;
+    let visible = false;
+    const loop = (now) => {
+      raf = requestAnimationFrame(loop);
+      if (!visible) return;
+      if (!start) start = now;
+      draw((now - start) / 1000);
+    };
+    fit();
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+    });
+    io.observe(canvas);
+    const ro = new ResizeObserver(() => {
+      fit();
+      if (reduced) draw(P.still);
+    });
+    ro.observe(canvas);
+    document.fonts.ready.then(() => {
+      if (reduced) draw(P.still);
+      else raf = requestAnimationFrame(loop);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      io.disconnect();
+      ro.disconnect();
+    };
+  }, []);
+  return <canvas ref={canvasRef} className="job__preview" role="img" aria-label={ORBIT_PREVIEW.label} />;
+}
 
 export default function Experience() {
   const [openProject, setOpenProject] = useState(null);
@@ -31,7 +84,7 @@ export default function Experience() {
 
               <div className="job__grid">
                 <figure className="job__cover" data-reveal>
-                  <img src={p.cover} alt={`${p.name} project cover`} loading="lazy" width="1200" height="880" />
+                  <OrbitPreview />
                   <figcaption className="meta meta--dim">Built here: {p.title}</figcaption>
                 </figure>
 

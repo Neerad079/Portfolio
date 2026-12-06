@@ -155,6 +155,20 @@ export default function ParticleField() {
       return { w: h * camera.aspect, h };
     };
 
+    // Phones and portrait tablets (Work not pinned): the globe sits in its own slot, [data-globe-orb],
+    // and follows it as the page scrolls instead of floating at a fixed spot behind the content.
+    const orbTarget = () => {
+      if (window.innerWidth > 900) return null;
+      const el = document.querySelector('[data-globe-orb]');
+      const r = el?.getBoundingClientRect();
+      if (!r || !r.height) return null;
+      const view = viewSize();
+      return {
+        pos: [((r.left + r.width / 2) / window.innerWidth - 0.5) * view.w, -((r.top + r.height / 2) / window.innerHeight - 0.5) * view.h, 0],
+        scale: ((r.height * 0.86) / window.innerHeight) * view.h / 5.2, // 5.2 = the globe's diameter in shape units
+      };
+    };
+
     /** Scene name -> concrete transform for the current viewport. */
     const resolve = (name) => {
       const sceneCfg = SCENES[name] || SCENES.hero;
@@ -166,6 +180,8 @@ export default function ParticleField() {
         if (r && r.width) cfg.x = (r.left + r.width * 0.47) / window.innerWidth - 0.5;
       }
       const view = viewSize();
+      const orb = name === 'projects' ? orbTarget() : null;
+      if (orb) return { shape: cfg.shape, scale: orb.scale, pos: orb.pos, rot: [...cfg.rot], opacity: SCENES.projects.opacity };
       return {
         shape: cfg.shape,
         scale: cfg.shape === 'dust' ? 1 : (cfg.h * view.h) / SHAPE_HEIGHT[cfg.shape],
@@ -338,7 +354,18 @@ export default function ParticleField() {
       const inProjects = activeScene === 'projects' && !introRunning;
       const ease = (k) => 1 - Math.exp(-k * dt);
       turnWeight += ((inProjects ? 1 : 0) - turnWeight) * ease(2.5);
-      const targetNodeWeight = inProjects && !morph ? (isSmall() ? 0.55 : 1) : 0;
+      const orb = inProjects ? orbTarget() : null;
+      if (orb) {
+        // Track the slot every frame (it scrolls with the page); during the morph, aim the morph at it.
+        if (morph) {
+          morph.to.pos = orb.pos;
+          morph.to.scale = orb.scale;
+        } else {
+          base.pos = orb.pos;
+          base.scale = orb.scale;
+        }
+      }
+      const targetNodeWeight = inProjects && !morph ? (orb || !isSmall() ? 1 : 0.55) : 0;
       nodeWeight += (targetNodeWeight - nodeWeight) * ease(3);
 
       // Scroll-driven target quaternion between consecutive featured vertices.
@@ -394,7 +421,8 @@ export default function ParticleField() {
       const scrollSpin = window.scrollY * 0.00022;
 
       points.scale.setScalar(base.scale * (1 - 0.14 * zoom * turnWeight));
-      points.position.set(base.pos[0] + pointer.sx * 0.25 * live, base.pos[1] - pointer.sy * 0.18 * live, 0);
+      const sway = orb ? 0 : live; // no pointer parallax while the globe sits in its slot
+      points.position.set(base.pos[0] + pointer.sx * 0.25 * sway, base.pos[1] - pointer.sy * 0.18 * sway, 0);
       eul.set(
         base.rot[0] + (Math.sin(t * 0.21) * 0.035 + pointer.sy * 0.06) * live,
         base.rot[1] + (Math.sin(t * 0.17) * 0.08 + pointer.sx * 0.1 + scrollSpin) * live,

@@ -65,15 +65,19 @@ function WorkPreview({ project, isActive, running }) {
     const ctx = canvas.getContext('2d');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let alive = true;
+    // Phones give the preview a portrait box; use the stacked layout there so text stays readable.
+    let layout = { draw: preview.draw, still: preview.still, w: 400, h: 300 };
     const fit = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
       canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      const tall = preview.portrait && canvas.clientHeight > canvas.clientWidth;
+      layout = tall ? preview.portrait : { draw: preview.draw, still: preview.still, w: 400, h: 300 };
     };
     const draw = (time) => {
       if (!canvas.width || !canvas.height) return;
-      ctx.setTransform(canvas.width / 400, 0, 0, canvas.height / 300, 0, 0);
-      preview.draw(ctx, time);
+      ctx.setTransform(canvas.width / layout.w, 0, 0, canvas.height / layout.h, 0, 0);
+      layout.draw(ctx, time);
     };
     fit();
     let raf = 0;
@@ -88,11 +92,11 @@ function WorkPreview({ project, isActive, running }) {
     document.fonts.ready.then(() => {
       if (!alive) return;
       if (play) raf = requestAnimationFrame(loop);
-      else draw(preview.still);
+      else draw(layout.still);
     });
     const ro = new ResizeObserver(() => {
       fit();
-      if (!play) draw(preview.still);
+      if (!play) draw(layout.still);
     });
     ro.observe(canvas);
     return () => {
@@ -535,6 +539,8 @@ export default function Work() {
                 onPointerUp={endGlobeDrag}
                 onPointerCancel={endGlobeDrag}
               >
+                {/* Phones and portrait tablets: the slot the particle globe sits in (see ParticleField orbTarget) */}
+                <div className="work__orb" data-globe-orb aria-hidden="true" />
                 <svg ref={tetherRef} className="work__tether" aria-hidden="true">
                   <path className="work__tether-glow" />
                   <path className="work__tether-line" />

@@ -523,11 +523,17 @@ main,
   position: sticky;
   top: 96px;
 }
-.job__cover img {
+.job__cover img,
+.job__preview {
+  display: block;
   width: 100%;
   height: auto;
   border-radius: 16px;
   border: 1px solid var(--line);
+}
+.job__preview {
+  aspect-ratio: 440 / 320;
+  background: #0e0e10;
 }
 .job__cover figcaption {
   margin-top: 12px;
@@ -901,6 +907,9 @@ main,
   background: var(--ink);
   color: var(--bg);
   border-color: var(--ink);
+}
+.work__orb {
+  display: none; /* desktop: the globe fills the stage's right column */
 }
 .work__stage {
   display: grid;
@@ -2208,9 +2217,30 @@ html.js-reveal .section-label.is-in .section-label__rule {
     bottom: auto;
     width: 100%;
   }
-  .work__tether,
   .work__hud-coords {
     display: none;
+  }
+  /* Small screens: globe, then the project pills, then the details. The stage's children join the
+     frame's column so they can be ordered around the dock. */
+  .work__stage {
+    display: contents;
+  }
+  .work__hud {
+    order: 1;
+  }
+  .work__globe {
+    order: 2;
+  }
+  .work__dock {
+    order: 3;
+  }
+  .work__detail {
+    order: 4;
+  }
+  .work__orb {
+    display: block;
+    height: min(82vw, 420px);
+    margin-bottom: 8px;
   }
   .work__repo-toast {
     position: relative;
@@ -2226,7 +2256,7 @@ html.js-reveal .section-label.is-in .section-label__rule {
     gap: 12px;
   }
   .work__scrub {
-    width: 100%;
+    display: none; /* the globe is turned by taps and drags here, not by page scroll */
   }
   .work__stage {
     grid-template-columns: 1fr;
@@ -2274,6 +2304,13 @@ html.js-reveal .section-label.is-in .section-label__rule {
 }
 
 @media (max-width: 600px) {
+  /* Phones: portrait boxes, so the previews switch to their stacked layouts (readable text). */
+  .work__preview {
+    aspect-ratio: 4 / 5;
+  }
+  .job__preview {
+    aspect-ratio: 320 / 440;
+  }
   .hero__name {
     white-space: normal;
     font-size: 25vw;
