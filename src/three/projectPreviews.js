@@ -103,18 +103,62 @@ function path(ctx, pts, progress = 1, { color = C.line, width = 1, dash = null }
   ctx.stroke();
   ctx.restore();
 }
-function packet(ctx, pts, u, { color = C.gold, r = 3.5, label = null } = {}) {
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/**
+ * A request travelling one wire: a dot with a short fading trail. Wires end at box edges,
+ * so the dot only exists between boxes (it grows out of one and sinks into the next);
+ * the box it reaches lights up instead. Dots carry no text: labels sit in fixed slots (tag).
+ */
+function comet(ctx, pts, u, { color = C.gold, r = 3.5 } = {}) {
   if (u <= 0 || u >= 1) return;
-  const [x, y] = pointAt(pts, easeOut(u));
+  const L = lengths(pts);
+  const total = L[L.length - 1];
+  const head = easeInOut(u);
+  const d = head * total;
+  const ends = clamp01(Math.min(d, total - d) / 5);
+  const tail = Math.min(head, 28 / total);
+  const base = ctx.globalAlpha;
   ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  const N = 10;
+  for (let i = 0; i < N; i++) {
+    const [x0, y0] = pointAt(pts, head - tail * (1 - i / N));
+    const [x1, y1] = pointAt(pts, head - tail * (1 - (i + 1) / N));
+    ctx.globalAlpha = base * ((i + 1) / N) * 0.5;
+    ctx.lineWidth = r * (0.4 + (0.9 * (i + 1)) / N);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  const [x, y] = pointAt(pts, head);
+  ctx.globalAlpha = base;
   ctx.fillStyle = color;
   ctx.shadowColor = color;
   ctx.shadowBlur = 10;
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(x, y, r * (0.45 + 0.55 * ends), 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  if (label) text(ctx, label, x, y - 11, { size: 8, color, align: 'center' });
+}
+
+/** A fixed label on a wire or in a box: dim at rest, gold while its request is live. */
+function tag(ctx, str, x, y, on = 0, { size = 7.5, align = 'center', rest = C.dim, lit = C.gold, weight = 400 } = {}) {
+  if (on < 0.98) text(ctx, str, x, y, { size, align, color: rest, weight, alpha: 1 - on });
+  if (on > 0.02) text(ctx, str, x, y, { size, align, color: lit, weight, alpha: on });
+}
+
+/** 0 to 1 while a request is in flight on [a, b], easing off after it lands. */
+const live = (t, a, b) => Math.min(seg(t, a - 0.15, a + 0.05), 1 - seg(t, b + 0.1, b + 0.5));
+
+/** Draws children at a reduced opacity. */
+function faded(ctx, alpha, fn) {
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  fn();
+  ctx.restore();
 }
 function backdrop(ctx) {
   ctx.fillStyle = C.bg;
@@ -157,8 +201,8 @@ function drawHireIQ(ctx, time) {
   const back = [[336, 132], [336, 162]];
   path(ctx, inA, seg(t, 0.5, 1.1));
   path(ctx, inB, seg(t, 0.6, 1.2));
-  packet(ctx, inA, seg(t, 0.7, 1.4));
-  packet(ctx, inB, seg(t, 0.8, 1.5));
+  comet(ctx, inA, seg(t, 0.7, 1.4));
+  comet(ctx, inB, seg(t, 0.8, 1.5));
 
   // AnalysisService builds the prompt
   const asGlow = pulse(t, 1.35, 2.4);
@@ -168,8 +212,8 @@ function drawHireIQ(ctx, time) {
 
   // AiService.chat() -> Nemotron
   path(ctx, toAi, seg(t, 2.0, 2.35));
-  text(ctx, 'AiService.chat()', 273, 68, { size: 7.5, color: C.dim, align: 'center', alpha: seg(t, 2.0, 2.3) });
-  packet(ctx, toAi, seg(t, 2.1, 2.6));
+  faded(ctx, seg(t, 2.0, 2.3), () => tag(ctx, 'AiService.chat()', 273, 68, live(t, 2.1, 2.6)));
+  comet(ctx, toAi, seg(t, 2.1, 2.6));
   const aiGlow = pulse(t, 2.5, 3.8);
   node(ctx, 290, 78, 94, 54, { glow: aiGlow });
   text(ctx, 'NVIDIA', 337, 94, { size: 13, font: SERIF, align: 'center' });
@@ -189,7 +233,7 @@ function drawHireIQ(ctx, time) {
 
   // JSON comes back as a MatchResponse
   path(ctx, back, seg(t, 3.6, 3.9));
-  packet(ctx, back, seg(t, 3.65, 4.05));
+  comet(ctx, back, seg(t, 3.65, 4.05));
   const panelA = seg(t, 3.9, 4.2);
   node(ctx, 150, 162, 234, 112, { alpha: panelA, glow: pulse(t, 3.9, 4.6) * 0.6 });
   text(ctx, 'MatchResponse', 162, 176, { size: 9, color: C.gold, alpha: panelA });
@@ -241,7 +285,7 @@ function drawPortal(ctx, time) {
 
   text(ctx, 'SessionCreationPolicy.STATELESS', 16, 18, { size: 9, color: C.gold });
 
-  node(ctx, 16, 124, 70, 44);
+  node(ctx, 16, 112, 70, 68);
   text(ctx, 'client', 51, 146, { size: 9, align: 'center' });
 
   // The filter: every request passes it; it only acts on a Bearer header.
@@ -273,20 +317,25 @@ function drawPortal(ctx, time) {
   node(ctx, 246, 214, 138, 36, { glow: noGlow, tone: C.red });
   text(ctx, '401 Unauthorized', 315, 232, { size: 8.5, color: noGlow > 0.1 ? C.red : C.ink2, align: 'center' });
 
-  // Lanes
-  const login = [[86, 134], [120, 134], [120, 52], [246, 52]];
-  const token = [[246, 62], [132, 62], [132, 140], [86, 140]];
-  const authed = [[86, 146], [246, 146]];
-  const rejected = [[86, 158], [150, 232], [246, 232]];
-  path(ctx, login, 1, { color: C.line });
-  path(ctx, authed, 1, { color: C.line });
-  path(ctx, rejected, 1, { color: C.line });
-  text(ctx, 'permitAll', 183, 64, { size: 7.5, color: C.dim, align: 'center' });
+  // Lanes: login goes out and the token comes back on a two-lane bus above the filter (permitAll)
+  const login = [[86, 124], [112, 124], [112, 46], [246, 46]];
+  const token = [[246, 60], [124, 60], [124, 136], [86, 136]];
+  const authed = [[86, 150], [246, 150]];
+  const rejected = [[86, 166], [120, 166], [120, 232], [246, 232]];
+  [login, token, authed, rejected].forEach((p) => path(ctx, p, 1));
 
-  packet(ctx, login, seg(t, 0.3, 1.1), { label: 'POST /auth/login' });
-  packet(ctx, token, seg(t, 1.6, 2.4), { r: 4, label: 'JWT' });
-  packet(ctx, authed, seg(t, 2.6, 3.9), { label: 'Bearer' });
-  packet(ctx, rejected, seg(t, 4.5, 5.6), { color: C.dim, label: 'no token' });
+  // Lane labels sit in fixed slots and light up while their request travels
+  tag(ctx, 'POST /auth/login', 104, 84, live(t, 0.3, 1.1), { align: 'right' });
+  tag(ctx, 'permitAll', 104, 96, 0, { align: 'right' });
+  tag(ctx, 'JWT', 232, 69, live(t, 1.6, 2.4));
+  tag(ctx, 'Bearer', 218, 141, live(t, 2.6, 3.9));
+  tag(ctx, 'no token', 218, 223, live(t, 4.5, 5.6), { lit: C.ink2 });
+  const rej = seg(t, 4.5, 5.6);
+
+  comet(ctx, login, seg(t, 0.3, 1.1));
+  comet(ctx, token, seg(t, 1.6, 2.4));
+  comet(ctx, authed, seg(t, 2.6, 3.9));
+  comet(ctx, rejected, rej, { color: easeInOut(rej) > 0.72 ? C.red : C.dim });
 
   const step =
     t < 2.5
@@ -326,7 +375,7 @@ function drawForms(ctx, time) {
 
   // Relationships draw themselves in
   const rels = [
-    [[[164, 66], [236, 66]], '1:N cascade', [200, 58]],
+    [[[164, 66], [236, 66]], '1:N cascade', [200, 56]],
     [[[90, 98], [90, 142]], '1:N', [104, 120]],
     [[[164, 174], [236, 174]], '1:N', [200, 166]],
     [[[310, 98], [310, 142]], '1:N', [324, 120]],
@@ -338,8 +387,8 @@ function drawForms(ctx, time) {
   });
 
   // form.addQuestion(q) twice, then FormRepository.save(form) cascades into MySQL
-  packet(ctx, rels[0][0], seg(t, 2.6, 3.1));
-  packet(ctx, rels[0][0], seg(t, 3.2, 3.7));
+  comet(ctx, rels[0][0], seg(t, 2.6, 3.1));
+  comet(ctx, rels[0][0], seg(t, 3.2, 3.7));
 
   const db = [100, 226, 200, 44];
   node(ctx, ...db, { alpha: seg(t, 4.2, 4.5) });
@@ -348,8 +397,12 @@ function drawForms(ctx, time) {
   const rowsQ = t > 5.4 ? 2 : t > 5.2 ? 1 : 0;
   text(ctx, `form: ${rowsForm} row`, 112, 256, { size: 7.5, color: C.ink2, alpha: seg(t, 4.3, 4.6) });
   text(ctx, `question: ${rowsQ} row${rowsQ === 1 ? '' : 's'}`, 212, 256, { size: 7.5, color: C.ink2, alpha: seg(t, 4.3, 4.6) });
-  packet(ctx, [[164, 80], [194, 80], [194, 222], [180, 232]], seg(t, 4.5, 5.0));
-  packet(ctx, [[236, 90], [206, 90], [206, 222], [220, 232]], seg(t, 4.7, 5.4));
+  const saveForm = [[164, 80], [180, 80], [180, 226]];
+  const saveQuestions = [[236, 90], [220, 90], [220, 226]];
+  path(ctx, saveForm, seg(t, 4.3, 4.5));
+  path(ctx, saveQuestions, seg(t, 4.4, 4.6));
+  comet(ctx, saveForm, seg(t, 4.5, 5.0));
+  comet(ctx, saveQuestions, seg(t, 4.7, 5.4));
 
   const step =
     t < 2.5 ? 'Four JPA entities and their relationships' : t < 4.3 ? 'form.addQuestion(q) keeps both sides in sync' : 'FormRepository.save(form) cascades to its questions';
@@ -364,6 +417,75 @@ function drawForms(ctx, time) {
 const ORBIT_W = 440;
 const ORBIT_H = 320;
 const ORBIT_LOOP = 14;
+// One timeline drives both Orbit layouts. Each call: HR -> filter chain (req), then through the
+// @PreAuthorize gate into the service (toSvc), then writes to AuditService and MySQL.
+const ORBIT_T = {
+  login: [0.55, 0.95],
+  session: [1.4, 2.1],
+  calls: [
+    [2.75, 3.05, 3.55, 4.0],
+    [6.65, 6.95, 7.45, 7.9],
+    [9.85, 10.15, 10.65, 11.1],
+  ],
+  writes: [4.6, 8.2, 11.4],
+  expire: [11.3, 11.9],
+};
+const ORBIT_STEPS = [
+  'POST /login: BCrypt check, one live session per user',
+  'HR verifies the last onboarding task: promoted to ACTIVE',
+  'HR accepts the resignation: NOTICE_PERIOD',
+  'Offboarding complete: EXITED, account disabled, sessions expired',
+];
+const orbitPhase = (t) => (t < 2.6 ? 0 : t < 6.4 ? 1 : t < 9.6 ? 2 : 3);
+const orbitService = (phase) =>
+  phase <= 1 ? ['OnboardingService', 'verifyTask()'] : ['SeparationService', phase === 2 ? 'acceptSeparation()' : 'completeSeparation()'];
+const orbitAudit = (t) => (t < 6.4 ? 'ONBOARDING_COMPLETED' : t < 9.6 ? 'SEPARATION_ACCEPTED' : 'SEPARATION_COMPLETED');
+/** Glow levels for every box, timed to when a request reaches it. */
+function orbitTimes(t) {
+  const expired = t > ORBIT_T.expire[1];
+  return {
+    chain: Math.max(pulse(t, 0.9, 1.7), ...ORBIT_T.calls.map(([, b]) => pulse(t, b - 0.05, b + 0.55))),
+    gate: Math.max(...ORBIT_T.calls.map(([, , c, d]) => pulse(t, c + 0.1, d + 0.15))),
+    svc: Math.max(...ORBIT_T.calls.map(([, , , d]) => pulse(t, d - 0.05, d + 1.1))),
+    audit: Math.max(...ORBIT_T.writes.map((w) => pulse(t, w + 0.55, w + 1.4))),
+    db: Math.max(...ORBIT_T.writes.map((w) => pulse(t, w + 0.45, w + 1.3))),
+    sesA: Math.max(0.35, seg(t, 1.9, 2.2)),
+    sesGlow: expired ? pulse(t, ORBIT_T.expire[1], ORBIT_T.expire[1] + 1) : pulse(t, 2.0, 2.8),
+    expired,
+  };
+}
+/** EmployeeStatus boxes; rect(i) gives [x, y, w, h]. */
+function orbitStates(ctx, t, rect, size, wires) {
+  const states = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'EXITED'];
+  const cur = t < 5.4 ? 0 : t < 8.9 ? 1 : t < 12.2 ? 2 : 3;
+  const flash = Math.max(pulse(t, 5.4, 6.2), pulse(t, 8.9, 9.7), pulse(t, 12.2, 13.0));
+  states.forEach((s, i) => {
+    const [x, y, w, h] = rect(i);
+    const on = i === cur;
+    const exited = s === 'EXITED' && on;
+    node(ctx, x, y, w, h, { glow: on ? 0.5 + flash * 0.5 : 0, tone: exited ? C.red : C.gold });
+    text(ctx, wires ? s : `${i + 1}  ${s}`, x + w / 2, y + h / 2, { size, align: 'center', color: on ? (exited ? C.red : C.gold) : C.ink2, weight: on ? 500 : 400 });
+    if (wires && i < states.length - 1) {
+      const [nx] = rect(i + 1);
+      path(ctx, [[x + w, y + h / 2], [nx, y + h / 2]], 1, { color: 'rgba(252, 183, 0, 0.5)' });
+    }
+  });
+}
+/** Requests on the wires W (req, toSvc, session?, audit, db, expire). */
+function orbitComets(ctx, t, W, r) {
+  comet(ctx, W.req, seg(t, ...ORBIT_T.login), { r });
+  if (W.session) comet(ctx, W.session, seg(t, ...ORBIT_T.session), { r });
+  ORBIT_T.calls.forEach(([a, b, c, d]) => {
+    comet(ctx, W.req, seg(t, a, b), { r });
+    comet(ctx, W.toSvc, seg(t, c, d), { r });
+  });
+  ORBIT_T.writes.forEach((w) => {
+    comet(ctx, W.audit, seg(t, w, w + 0.7), { r });
+    comet(ctx, W.db, seg(t, w, w + 0.6), { r });
+  });
+  comet(ctx, W.expire, seg(t, ...ORBIT_T.expire), { r, color: C.red });
+}
+
 function drawOrbit(ctx, time) {
   const t = time % ORBIT_LOOP;
   const fade = 1 - seg(t, 13.4, 14);
@@ -375,102 +497,69 @@ function drawOrbit(ctx, time) {
   ctx.globalAlpha = Math.min(seg(t, 0, 0.5), fade);
 
   text(ctx, 'Spring Boot 4 + Spring Security', 14, 18, { size: 10.5, color: C.gold, weight: 500 });
+  const phase = orbitPhase(t);
+  const k = orbitTimes(t);
 
-  // Which call is in flight
-  const phase = t < 2.6 ? 0 : t < 6.4 ? 1 : t < 9.6 ? 2 : 3;
-  const call = ['POST /login', 'verifyTask()', 'acceptSeparation()', 'completeSeparation()'][phase];
-
-  // Row A: HR -> filter chain -> @PreAuthorize gate -> service
+  // Row A: HR -> SecurityFilterChain -> @PreAuthorize gate -> service
   node(ctx, 14, 44, 58, 48);
   text(ctx, 'HR', 43, 68, { size: 12, align: 'center', weight: 500 });
 
-  const chainGlow = Math.max(pulse(t, 1.0, 1.8), pulse(t, 3.0, 3.6), pulse(t, 7.0, 7.5), pulse(t, 10.2, 10.7));
-  node(ctx, 96, 44, 118, 48, { glow: chainGlow });
+  node(ctx, 96, 44, 118, 48, { glow: k.chain });
   text(ctx, 'SecurityFilterChain', 155, 61, { size: 9.5, align: 'center', weight: 500 });
-  text(ctx, phase === 0 ? 'BCrypt check' : 'session valid', 155, 78, { size: 9, color: C.ink2, align: 'center' });
+  tag(ctx, phase === 0 ? 'BCrypt check' : 'session valid', 155, 78, k.chain, { size: 9, rest: C.ink2 });
 
-  const gate = Math.max(pulse(t, 3.6, 4.2), pulse(t, 7.5, 8.0), pulse(t, 10.7, 11.2));
   ctx.save();
   ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = gate > 0.05 ? C.gold : 'rgba(252, 183, 0, 0.45)';
-  ctx.lineWidth = 1 + gate * 1.6;
+  ctx.strokeStyle = k.gate > 0.05 ? C.gold : 'rgba(252, 183, 0, 0.45)';
+  ctx.lineWidth = 1 + k.gate * 1.6;
   ctx.beginPath();
   ctx.moveTo(234, 40);
-  ctx.lineTo(234, 100);
+  ctx.lineTo(234, 96);
   ctx.stroke();
   ctx.restore();
-  text(ctx, "@PreAuthorize('HR')", 234, 30, { size: 8.5, color: C.gold, align: 'center', alpha: 0.6 + gate * 0.4 });
+  text(ctx, "@PreAuthorize('HR')", 234, 30, { size: 8.5, color: C.gold, align: 'center', alpha: 0.6 + k.gate * 0.4 });
 
-  const svcGlow = Math.max(pulse(t, 4.0, 5.2), pulse(t, 7.9, 8.8), pulse(t, 11.1, 12.1));
-  node(ctx, 254, 44, 172, 48, { glow: svcGlow });
-  const svc = phase <= 1 ? ['OnboardingService', 'verifyTask()'] : ['SeparationService', phase === 2 ? 'acceptSeparation()' : 'completeSeparation()'];
-  text(ctx, svc[0], 340, 61, { size: 10, align: 'center', weight: 500, alpha: phase === 0 ? 0.45 : 1 });
-  text(ctx, svc[1], 340, 78, { size: 9, color: C.ink2, align: 'center', alpha: phase === 0 ? 0.45 : 1 });
-  text(ctx, '@Transactional', 426, 30, { size: 8.5, color: C.dim, align: 'right', alpha: phase === 0 ? 0.45 : 1 });
+  node(ctx, 254, 44, 172, 48, { glow: k.svc });
+  const svc = orbitService(phase);
+  faded(ctx, phase === 0 ? 0.45 : 1, () => {
+    text(ctx, svc[0], 340, 61, { size: 10, align: 'center', weight: 500 });
+    tag(ctx, svc[1], 340, 78, k.svc, { size: 9, rest: C.ink2 });
+    text(ctx, '@Transactional', 426, 30, { size: 8.5, color: C.dim, align: 'right' });
+  });
 
-  // Row B: employee session, AuditService, MySQL
-  const expired = t > 11.6;
-  const sesA = seg(t, 1.6, 2.0);
-  node(ctx, 14, 132, 166, 44, { alpha: Math.max(0.35, sesA), glow: expired ? pulse(t, 11.6, 12.6) : 0, tone: C.red });
-  text(ctx, 'SessionRegistry', 26, 147, { size: 9.5, weight: 500, alpha: Math.max(0.35, sesA) });
-  text(ctx, expired ? "employee's sessions expired" : 'max 1 live session per user', 26, 163, { size: 8.5, color: expired ? C.red : C.ink2, alpha: Math.max(0.35, sesA) });
+  // Row B: SessionRegistry, AuditService, MySQL
+  node(ctx, 14, 132, 166, 44, { alpha: k.sesA, glow: k.sesGlow, tone: k.expired ? C.red : C.gold });
+  faded(ctx, k.sesA, () => {
+    text(ctx, 'SessionRegistry', 26, 147, { size: 9.5, weight: 500 });
+    text(ctx, k.expired ? "employee's sessions expired" : 'max 1 live session per user', 26, 163, { size: 8.5, color: k.expired ? C.red : C.ink2 });
+  });
 
-  const auditGlow = Math.max(pulse(t, 5.0, 5.9), pulse(t, 8.6, 9.4), pulse(t, 11.9, 12.8));
-  node(ctx, 196, 132, 112, 44, { glow: auditGlow });
+  node(ctx, 196, 132, 112, 44, { glow: k.audit });
   text(ctx, 'AuditService', 252, 147, { size: 9.5, align: 'center', weight: 500 });
-  const auditMsg = t < 6.4 ? 'ONBOARDING_COMPLETED' : t < 9.6 ? 'SEPARATION_ACCEPTED' : 'SEPARATION_COMPLETED';
-  text(ctx, auditMsg, 252, 163, { size: 7.5, color: auditGlow > 0.1 ? C.gold : C.dim, align: 'center' });
+  tag(ctx, orbitAudit(t), 252, 163, k.audit);
 
-  const dbGlow = Math.max(pulse(t, 4.9, 5.8), pulse(t, 8.5, 9.3), pulse(t, 11.8, 12.7));
-  node(ctx, 322, 132, 104, 44, { glow: dbGlow });
+  node(ctx, 322, 132, 104, 44, { glow: k.db });
   text(ctx, 'MySQL 8', 374, 147, { size: 9.5, align: 'center', weight: 500 });
   text(ctx, 'Flyway V1-V7', 374, 163, { size: 8.5, color: C.ink2, align: 'center' });
 
-  // Wires
-  const req = [[72, 68], [96, 68]];
-  const toGate = [[214, 68], [254, 68]];
-  const toAudit = [[300, 92], [300, 112], [252, 112], [252, 132]];
-  const toDb = [[374, 92], [374, 132]];
-  [req, toGate, toAudit, toDb].forEach((p) => path(ctx, p, 1));
+  // Wires. Every request travels them between boxes; boxes light up as it arrives.
+  const W = {
+    req: [[72, 68], [96, 68]],
+    toSvc: [[214, 68], [254, 68]],
+    session: [[155, 92], [155, 112], [89, 112], [89, 132]],
+    audit: [[300, 92], [300, 112], [252, 112], [252, 132]],
+    db: [[374, 92], [374, 132]],
+    expire: [[270, 92], [270, 104], [170, 104], [170, 132]],
+  };
+  [W.req, W.toSvc, W.session, W.audit, W.db].forEach((p) => path(ctx, p, 1));
+  path(ctx, W.expire, seg(t, ...ORBIT_T.expire), { color: 'rgba(255, 107, 90, 0.5)' });
 
   // Row C: EmployeeStatus state machine
-  const states = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'EXITED'];
-  const cur = t < 5.4 ? 0 : t < 8.9 ? 1 : t < 12.2 ? 2 : 3;
-  const flash = Math.max(pulse(t, 5.4, 6.2), pulse(t, 8.9, 9.7), pulse(t, 12.2, 13.0));
+  orbitStates(ctx, t, (i) => [14 + i * 106, 218, 94, 34], 8.5, true);
   text(ctx, 'EmployeeStatus', 14, 206, { size: 9, color: C.dim });
-  states.forEach((s, i) => {
-    const x = 14 + i * 106;
-    const on = i === cur;
-    node(ctx, x, 218, 94, 34, { glow: on ? 0.5 + flash * 0.5 : 0, tone: s === 'EXITED' && on ? C.red : C.gold });
-    text(ctx, s, x + 47, 235, { size: 8.5, align: 'center', color: on ? (s === 'EXITED' ? C.red : C.gold) : C.ink2, weight: on ? 500 : 400 });
-    if (i < states.length - 1) path(ctx, [[x + 94, 235], [x + 106, 235]], 1, { color: 'rgba(252, 183, 0, 0.5)' });
-  });
 
-  // Packets: each call travels HR -> chain -> gate -> service, then writes to audit + database
-  const flow = [[72, 68], [214, 68], [254, 68], [300, 68]];
-  const spans = [[0.3, 1.3], [2.8, 4.4], [6.6, 8.0], [9.8, 11.3]];
-  spans.forEach(([a, b], k) => {
-    const u = seg(t, a, b);
-    if (k === 0) packet(ctx, [[72, 68], [160, 68]], u, { label: call === 'POST /login' ? 'POST /login' : null });
-    else packet(ctx, flow, u, { label: k === phase ? call : null });
-  });
-  if (phase >= 1) {
-    const w0 = [4.6, 8.2, 11.4][phase - 1];
-    packet(ctx, toAudit, seg(t, w0, w0 + 0.7));
-    packet(ctx, toDb, seg(t, w0, w0 + 0.6));
-  }
-  if (phase === 0) {
-    // session handed back to the browser
-    packet(ctx, [[155, 92], [155, 112], [89, 112], [89, 132]], seg(t, 1.4, 2.1), { label: 'session' });
-  }
-
-  const step = [
-    'POST /login: BCrypt check, one live session per user',
-    'HR verifies the last onboarding task: promoted to ACTIVE',
-    'HR accepts the resignation: NOTICE_PERIOD',
-    'Offboarding complete: EXITED, account disabled, sessions expired',
-  ][phase];
-  text(ctx, step, 14, 290, { size: 9.5, color: C.ink2 });
+  orbitComets(ctx, t, W, 3.5);
+  text(ctx, ORBIT_STEPS[phase], 14, 290, { size: 9.5, color: C.ink2 });
   ctx.restore();
 }
 
@@ -483,48 +572,26 @@ function backdropP(ctx, h) {
   ctx.fillStyle = 'rgba(239, 237, 232, 0.05)';
   for (let x = 10; x < PW; x += 20) for (let y = 10; y < h; y += 20) ctx.fillRect(x, y, 1, 1);
 }
-/** Status line wrapped to two lines within the frame. */
+/** Status line within the frame: one line if it fits, else two lines of balanced length. */
 function statusP(ctx, str, y) {
   ctx.save();
   ctx.font = `400 10px ${MONO}`;
+  const max = PW - 28;
   const words = str.split(' ');
-  const lines = [''];
-  words.forEach((w) => {
-    const cur = lines[lines.length - 1];
-    const next = cur ? `${cur} ${w}` : w;
-    if (ctx.measureText(next).width > PW - 28 && cur) lines.push(w);
-    else lines[lines.length - 1] = next;
-  });
-  ctx.restore();
-  lines.slice(0, 2).forEach((l, i) => text(ctx, l, 14, y + i * 15, { size: 10, color: C.ink2 }));
-}
-/** Packet with its label to the right (vertical flows). */
-function packetP(ctx, pts, u, { color = C.gold, label = null, left = false, above = false } = {}) {
-  if (u <= 0 || u >= 1) return;
-  const [x, y] = pointAt(pts, easeOut(u));
-  ctx.save();
-  ctx.fillStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 12;
-  ctx.beginPath();
-  ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  if (label) {
-    ctx.save();
-    ctx.font = `500 9.5px ${MONO}`;
-    const w = ctx.measureText(label).width + 12;
-    const lx = above ? x - w / 2 : left ? x - 10 - w : x + 10;
-    const ly = above ? y - 26 : y - 8;
-    roundRect(ctx, lx, ly, w, 16, 8);
-    ctx.fillStyle = 'rgba(14, 14, 16, 0.92)';
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.7;
-    ctx.stroke();
-    ctx.restore();
-    text(ctx, label, lx + w / 2, ly + 8.5, { size: 9.5, color, align: 'center', weight: 500 });
+  let lines = [str];
+  if (ctx.measureText(str).width > max) {
+    let best = null;
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(' ');
+      const b = words.slice(i).join(' ');
+      const wa = ctx.measureText(a).width;
+      const wb = ctx.measureText(b).width;
+      if (wa <= max && wb <= max && (!best || Math.max(wa, wb) < best[0])) best = [Math.max(wa, wb), a, b];
+    }
+    lines = best ? [best[1], best[2]] : [str];
   }
+  ctx.restore();
+  lines.forEach((l, i) => text(ctx, l, 14, y + i * 15, { size: 10, color: C.ink2 }));
 }
 
 const HIREIQ_P_LOOP = 9.6;
@@ -535,16 +602,13 @@ function drawHireIQPortrait(ctx, time) {
   ctx.save();
   ctx.globalAlpha = Math.min(seg(t, 0, 0.5), fade);
   text(ctx, 'POST /api/analysis/match', 14, 18, { size: 11, color: C.gold, weight: 500 });
-  [['resume', 14], ['job description', 166]].forEach(([label, x], k) => {
+  [['resume', 14, 'resumeText', 0.8, 1.9], ['job description', 166, 'jobDescription', 1.0, 2.1]].forEach(([label, x, field, a0, a1], k) => {
     const a = seg(t, 0.1 + k * 0.2, 0.6 + k * 0.2);
     node(ctx, x, 34, 140, 50, { alpha: a });
-    text(ctx, label, x + 10, 50, { size: 10.5, alpha: a });
-    ctx.save();
-    ctx.globalAlpha *= a;
-    ctx.fillStyle = C.line;
-    ctx.fillRect(x + 10, 64, 90, 3);
-    ctx.fillRect(x + 10, 72, 64, 3);
-    ctx.restore();
+    faded(ctx, a, () => {
+      text(ctx, label, x + 10, 50, { size: 10.5 });
+      tag(ctx, field, x + 10, 69, live(t, a0, a1), { size: 9, align: 'left' });
+    });
   });
   const inA = [[84, 84], [84, 98], [140, 98], [140, 112]];
   const inB = [[236, 84], [236, 98], [180, 98], [180, 112]];
@@ -556,13 +620,14 @@ function drawHireIQPortrait(ctx, time) {
   text(ctx, 'RECRUITER_PROMPT', 160, 146, { size: 9.5, color: C.gold, align: 'center', alpha: 0.55 + asGlow * 0.45 });
   const toAi = [[160, 160], [160, 192]];
   path(ctx, toAi, seg(t, 2.8, 3.1));
-  text(ctx, 'AiService.chat()', 172, 176, { size: 9.5, color: C.dim, alpha: seg(t, 2.8, 3.1) });
+  faded(ctx, seg(t, 2.8, 3.1), () => tag(ctx, 'AiService.chat()', 172, 176, live(t, 2.9, 3.7), { size: 9.5, align: 'left' }));
   const aiGlow = pulse(t, 3.6, 5.2);
   node(ctx, 90, 192, 140, 48, { glow: aiGlow });
   text(ctx, 'NVIDIA', 160, 208, { size: 16, font: SERIF, align: 'center' });
   text(ctx, 'Nemotron', 160, 228, { size: 9.5, color: C.ink2, align: 'center' });
   const back = [[160, 240], [160, 262]];
   path(ctx, back, seg(t, 5.0, 5.3));
+  faded(ctx, seg(t, 5.0, 5.3), () => tag(ctx, 'JSON', 172, 251, live(t, 5.0, 5.8), { size: 9, align: 'left' }));
   const pa = seg(t, 5.5, 5.9);
   node(ctx, 14, 262, 292, 100, { alpha: pa, glow: pulse(t, 5.5, 6.4) * 0.6 });
   text(ctx, 'MatchResponse', 26, 278, { size: 10.5, color: C.gold, alpha: pa, weight: 500 });
@@ -594,10 +659,10 @@ function drawHireIQPortrait(ctx, time) {
     ctx.restore();
     text(ctx, chip, x + 8, 349.5, { size: 9.5, color: C.gold, alpha: a });
   });
-  packetP(ctx, inA, seg(t, 0.8, 1.9), { label: 'resumeText', left: true });
-  packetP(ctx, inB, seg(t, 1.0, 2.1), { label: 'jobDescription' });
-  packetP(ctx, toAi, seg(t, 2.9, 3.7), { label: 'prompt', left: true });
-  packetP(ctx, back, seg(t, 5.0, 5.8), { label: 'JSON', left: true });
+  comet(ctx, inA, seg(t, 0.8, 1.9), { r: 4.5 });
+  comet(ctx, inB, seg(t, 1.0, 2.1), { r: 4.5 });
+  comet(ctx, toAi, seg(t, 2.9, 3.7), { r: 4.5 });
+  comet(ctx, back, seg(t, 5.0, 5.8), { r: 4.5 });
   statusP(ctx, t < 2.8 ? 'Resume and job description go in' : t < 5.0 ? 'AnalysisService prompts NVIDIA Nemotron' : 'Structured JSON comes back as a MatchResponse', 376);
   ctx.restore();
 }
@@ -611,7 +676,9 @@ function drawPortalPortrait(ctx, time) {
   ctx.globalAlpha = Math.min(seg(t, 0, 0.5), fade);
   text(ctx, 'SessionCreationPolicy.STATELESS', 14, 18, { size: 10.5, color: C.gold, weight: 500 });
   node(ctx, 14, 36, 110, 48);
-  text(ctx, 'client', 69, 60, { size: 11, align: 'center', weight: 500 });
+  text(ctx, 'client', 69, 52, { size: 11, align: 'center', weight: 500 });
+  const sends = t < 3.3 ? ['POST /auth/login', 0.3, 1.6] : t < 5.9 ? ['Bearer token', 3.4, 5.2] : ['no token', 6.0, 7.8];
+  tag(ctx, sends[0], 69, 69, live(t, sends[1], sends[2]), { size: 9, rest: C.ink2 });
   const am = pulse(t, 1.4, 2.2);
   node(ctx, 170, 36, 136, 48, { glow: am });
   text(ctx, 'AuthenticationManager', 238, 53, { size: 8.5, align: 'center', weight: 500 });
@@ -628,7 +695,7 @@ function drawPortalPortrait(ctx, time) {
   ctx.lineTo(306, 170);
   ctx.stroke();
   ctx.restore();
-  text(ctx, 'JwtAuthFilter', 306, 158, { size: 10.5, color: C.gold, align: 'right', weight: 500 });
+  text(ctx, 'JwtAuthFilter', 148, 158, { size: 10.5, color: C.gold, align: 'center', weight: 500 });
 
   const ok = pulse(t, 4.8, 6.0);
   node(ctx, 14, 236, 140, 52, { glow: ok });
@@ -638,18 +705,19 @@ function drawPortalPortrait(ctx, time) {
   node(ctx, 166, 236, 140, 52, { glow: no, tone: C.red });
   text(ctx, '401 Unauthorized', 236, 262, { size: 10, color: no > 0.1 ? C.red : C.ink2, align: 'center', weight: 500 });
 
-  const login = [[124, 52], [170, 52]];
-  const token = [[170, 70], [124, 70]];
+  const login = [[124, 48], [170, 48]];
+  const token = [[170, 64], [124, 64]];
   const authed = [[60, 84], [60, 236]];
-  const rejected = [[100, 84], [236, 170], [236, 236]];
-  [login, authed, rejected].forEach((p) => path(ctx, p, 1));
-  text(ctx, 'permitAll', 147, 100, { size: 9, color: C.dim, align: 'center' });
+  const rejected = [[104, 84], [104, 118], [236, 118], [236, 236]];
+  [login, token, authed, rejected].forEach((p) => path(ctx, p, 1));
+  tag(ctx, 'JWT', 147, 77, live(t, 2.1, 3.2), { size: 9 });
+  text(ctx, 'permitAll', 238, 98, { size: 9, color: C.dim, align: 'center' });
 
-  packetP(ctx, login, seg(t, 0.3, 1.6), { label: 'POST /auth/login', above: true });
-  packetP(ctx, token, seg(t, 2.1, 3.2), { label: 'JWT', above: true });
-  packetP(ctx, authed, seg(t, 3.4, 5.2), { label: 'Bearer token' });
+  comet(ctx, login, seg(t, 0.3, 1.6), { r: 4.5 });
+  comet(ctx, token, seg(t, 2.1, 3.2), { r: 4.5 });
+  comet(ctx, authed, seg(t, 3.4, 5.2), { r: 4.5 });
   const rej = seg(t, 6.0, 7.8);
-  packetP(ctx, rejected, rej, { color: rej > 0.55 ? C.red : C.dim, label: 'no token', left: true });
+  comet(ctx, rejected, rej, { r: 4.5, color: easeInOut(rej) > 0.77 ? C.red : C.dim });
   statusP(
     ctx,
     t < 3.3 ? 'POST /auth/login: password checked, token issued (HS256, 30 min)' : t < 5.9 ? 'GET /students with a Bearer token: signature and expiry valid' : 'No valid token: not authenticated, 401',
@@ -690,9 +758,8 @@ function drawFormsPortrait(ctx, time) {
     path(ctx, pts, seg(t, 1.3 + k * 0.25, 1.9 + k * 0.25), { color: 'rgba(252, 183, 0, 0.65)', width: 1.2 });
     text(ctx, label, lx, ly, { size: 9, color: C.gold, align: 'center', alpha: seg(t, 1.6 + k * 0.25, 2.0 + k * 0.25) });
   });
-  text(ctx, 'cascade = ALL', 160, 30, { size: 8.5, color: C.gold, align: 'center', alpha: seg(t, 1.6, 2.0) });
-  packetP(ctx, rels[0][0], seg(t, 3.1, 3.9));
-  packetP(ctx, rels[0][0], seg(t, 3.9, 4.7));
+  comet(ctx, rels[0][0], seg(t, 3.1, 3.9), { r: 4.5 });
+  comet(ctx, rels[0][0], seg(t, 3.9, 4.7), { r: 4.5 });
   const da = seg(t, 5.0, 5.4);
   node(ctx, 14, 244, 292, 70, { alpha: da, glow: pulse(t, 6.2, 7.2) * 0.7 });
   text(ctx, 'MySQL', 26, 262, { size: 11, color: C.gold, alpha: da, weight: 500 });
@@ -701,8 +768,10 @@ function drawFormsPortrait(ctx, time) {
   text(ctx, `form: ${rowsForm} row`, 26, 284, { size: 10, color: C.ink2, alpha: da });
   text(ctx, `question: ${rowsQ} row${rowsQ === 1 ? '' : 's'}`, 166, 284, { size: 10, color: C.ink2, alpha: da });
   text(ctx, 'cascade = ALL', 26, 302, { size: 9, color: C.dim, alpha: da });
-  packetP(ctx, [[160, 104], [160, 244]], seg(t, 5.4, 6.4), { label: 'save(form)' });
-  packetP(ctx, [[166, 100], [166, 244]], seg(t, 5.9, 6.9), { label: 'questions', left: true });
+  const cascade = [[140, 104], [140, 126], [160, 126], [160, 244]];
+  path(ctx, cascade, seg(t, 5.0, 5.4));
+  comet(ctx, cascade, seg(t, 5.4, 6.3), { r: 4.5 });
+  comet(ctx, cascade, seg(t, 5.9, 6.8), { r: 4.5 });
   statusP(ctx, t < 3.0 ? 'Four JPA entities and their relationships' : t < 5.2 ? 'form.addQuestion(q) keeps both sides in sync' : 'FormRepository.save(form) cascades to its questions', 340);
   ctx.restore();
 }
@@ -715,77 +784,61 @@ function drawOrbitPortrait(ctx, time) {
   ctx.save();
   ctx.globalAlpha = Math.min(seg(t, 0, 0.5), fade);
   text(ctx, 'Spring Boot 4 + Spring Security', 14, 18, { size: 10.5, color: C.gold, weight: 500 });
-  const phase = t < 2.6 ? 0 : t < 6.4 ? 1 : t < 9.6 ? 2 : 3;
-  const call = ['POST /login', 'verifyTask()', 'acceptSeparation()', 'completeSeparation()'][phase];
+  const phase = orbitPhase(t);
+  const k = orbitTimes(t);
 
   node(ctx, 14, 36, 70, 44);
   text(ctx, 'HR', 49, 58, { size: 11, align: 'center', weight: 500 });
-  const chainGlow = Math.max(pulse(t, 1.0, 1.8), pulse(t, 3.0, 3.6), pulse(t, 7.0, 7.5), pulse(t, 10.2, 10.7));
-  node(ctx, 100, 36, 206, 44, { glow: chainGlow });
+  node(ctx, 100, 36, 206, 44, { glow: k.chain });
   text(ctx, 'SecurityFilterChain', 203, 52, { size: 10, align: 'center', weight: 500 });
-  text(ctx, phase === 0 ? 'BCrypt check' : 'session valid', 203, 68, { size: 9, color: C.ink2, align: 'center' });
+  tag(ctx, phase === 0 ? 'BCrypt check' : 'session valid', 203, 68, k.chain, { size: 9, rest: C.ink2 });
 
-  const gate = Math.max(pulse(t, 3.6, 4.2), pulse(t, 7.5, 8.0), pulse(t, 10.7, 11.2));
   ctx.save();
   ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = gate > 0.05 ? C.gold : 'rgba(252, 183, 0, 0.45)';
-  ctx.lineWidth = 1 + gate * 1.6;
+  ctx.strokeStyle = k.gate > 0.05 ? C.gold : 'rgba(252, 183, 0, 0.45)';
+  ctx.lineWidth = 1 + k.gate * 1.6;
   ctx.beginPath();
   ctx.moveTo(14, 104);
   ctx.lineTo(306, 104);
   ctx.stroke();
   ctx.restore();
-  text(ctx, "@PreAuthorize('HR')", 306, 94, { size: 9, color: C.gold, align: 'right', alpha: 0.6 + gate * 0.4 });
+  text(ctx, "@PreAuthorize('HR')", 306, 94, { size: 9, color: C.gold, align: 'right', alpha: 0.6 + k.gate * 0.4 });
 
-  const svcGlow = Math.max(pulse(t, 4.0, 5.2), pulse(t, 7.9, 8.8), pulse(t, 11.1, 12.1));
-  node(ctx, 14, 120, 292, 48, { glow: svcGlow });
-  const svc = phase <= 1 ? ['OnboardingService', 'verifyTask()'] : ['SeparationService', phase === 2 ? 'acceptSeparation()' : 'completeSeparation()'];
-  text(ctx, svc[0], 160, 137, { size: 11, align: 'center', weight: 500, alpha: phase === 0 ? 0.45 : 1 });
-  text(ctx, `${svc[1]} @Transactional`, 160, 155, { size: 9, color: C.ink2, align: 'center', alpha: phase === 0 ? 0.45 : 1 });
-
-  const auditGlow = Math.max(pulse(t, 5.0, 5.9), pulse(t, 8.6, 9.4), pulse(t, 11.9, 12.8));
-  node(ctx, 14, 192, 140, 46, { glow: auditGlow });
-  text(ctx, 'AuditService', 84, 208, { size: 10, align: 'center', weight: 500 });
-  const auditMsg = t < 6.4 ? 'ONBOARDING_COMPLETED' : t < 9.6 ? 'SEPARATION_ACCEPTED' : 'SEPARATION_COMPLETED';
-  text(ctx, auditMsg, 84, 226, { size: 7.5, color: auditGlow > 0.1 ? C.gold : C.dim, align: 'center' });
-  const dbGlow = Math.max(pulse(t, 4.9, 5.8), pulse(t, 8.5, 9.3), pulse(t, 11.8, 12.7));
-  node(ctx, 166, 192, 140, 46, { glow: dbGlow });
-  text(ctx, 'MySQL 8', 236, 208, { size: 10, align: 'center', weight: 500 });
-  text(ctx, 'Flyway V1-V7', 236, 226, { size: 9, color: C.ink2, align: 'center' });
-
-  const expired = t > 11.6;
-  node(ctx, 14, 250, 292, 40, { alpha: Math.max(0.35, seg(t, 1.6, 2.0)), glow: expired ? pulse(t, 11.6, 12.6) : 0, tone: C.red });
-  text(ctx, 'SessionRegistry', 26, 264, { size: 10, weight: 500 });
-  text(ctx, expired ? "employee's sessions expired" : 'max 1 live session per user', 26, 280, { size: 9, color: expired ? C.red : C.ink2 });
-
-  const states = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'EXITED'];
-  const cur = t < 5.4 ? 0 : t < 8.9 ? 1 : t < 12.2 ? 2 : 3;
-  const flash = Math.max(pulse(t, 5.4, 6.2), pulse(t, 8.9, 9.7), pulse(t, 12.2, 13.0));
-  text(ctx, 'EmployeeStatus', 14, 310, { size: 9, color: C.dim });
-  states.forEach((s, i) => {
-    const x = 14 + (i % 2) * 152;
-    const y = 322 + Math.floor(i / 2) * 40;
-    const on = i === cur;
-    node(ctx, x, y, 140, 30, { glow: on ? 0.5 + flash * 0.5 : 0, tone: s === 'EXITED' && on ? C.red : C.gold });
-    text(ctx, `${i + 1}  ${s}`, x + 70, y + 15, { size: 9.5, align: 'center', color: on ? (s === 'EXITED' ? C.red : C.gold) : C.ink2, weight: on ? 500 : 400 });
+  node(ctx, 14, 120, 292, 48, { glow: k.svc });
+  const svc = orbitService(phase);
+  faded(ctx, phase === 0 ? 0.45 : 1, () => {
+    text(ctx, svc[0], 160, 137, { size: 11, align: 'center', weight: 500 });
+    tag(ctx, `${svc[1]} @Transactional`, 160, 155, k.svc, { size: 9, rest: C.ink2 });
   });
 
-  const flow = [[49, 80], [49, 120]];
-  const spans = [[0.3, 1.3], [2.8, 4.4], [6.6, 8.0], [9.8, 11.3]];
-  spans.forEach(([a, b], k) => {
-    if (k === 0) packetP(ctx, [[84, 58], [100, 58]], seg(t, a, b));
-    else packetP(ctx, flow, seg(t, a, b), { label: k === phase ? call : null });
+  node(ctx, 14, 192, 136, 46, { glow: k.audit });
+  text(ctx, 'AuditService', 82, 208, { size: 10, align: 'center', weight: 500 });
+  tag(ctx, orbitAudit(t), 82, 226, k.audit);
+  node(ctx, 170, 192, 136, 46, { glow: k.db });
+  text(ctx, 'MySQL 8', 238, 208, { size: 10, align: 'center', weight: 500 });
+  text(ctx, 'Flyway V1-V7', 238, 226, { size: 9, color: C.ink2, align: 'center' });
+
+  node(ctx, 14, 262, 292, 40, { alpha: k.sesA, glow: k.sesGlow, tone: k.expired ? C.red : C.gold });
+  faded(ctx, k.sesA, () => {
+    text(ctx, 'SessionRegistry', 26, 276, { size: 10, weight: 500 });
+    text(ctx, k.expired ? "employee's sessions expired" : 'max 1 live session per user', 26, 292, { size: 9, color: k.expired ? C.red : C.ink2 });
   });
-  if (phase >= 1) {
-    const w0 = [4.6, 8.2, 11.4][phase - 1];
-    packetP(ctx, [[84, 168], [84, 192]], seg(t, w0, w0 + 0.7));
-    packetP(ctx, [[236, 168], [236, 192]], seg(t, w0, w0 + 0.6));
-  }
-  statusP(
-    ctx,
-    ['POST /login: BCrypt check, one live session per user', 'HR verifies the last onboarding task: promoted to ACTIVE', 'HR accepts the resignation: NOTICE_PERIOD', 'Offboarding complete: EXITED, account disabled, sessions expired'][phase],
-    410
-  );
+
+  const W = {
+    req: [[84, 58], [100, 58]],
+    toSvc: [[160, 80], [160, 120]],
+    audit: [[82, 168], [82, 192]],
+    db: [[238, 168], [238, 192]],
+    expire: [[160, 168], [160, 262]],
+  };
+  [W.req, W.toSvc, W.audit, W.db].forEach((p) => path(ctx, p, 1));
+  path(ctx, W.expire, seg(t, ...ORBIT_T.expire), { color: 'rgba(255, 107, 90, 0.5)' });
+
+  text(ctx, 'EmployeeStatus', 14, 320, { size: 9, color: C.dim });
+  orbitStates(ctx, t, (i) => [14 + (i % 2) * 152, 332 + Math.floor(i / 2) * 38, 140, 30], 9.5, false);
+
+  orbitComets(ctx, t, W, 4.5);
+  statusP(ctx, ORBIT_STEPS[phase], 414);
   ctx.restore();
 }
 
