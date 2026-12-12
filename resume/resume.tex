@@ -17,10 +17,8 @@
   BoldItalicFont = *-BoldItalic,
 ]
 \newfontfamily\intermedium{Inter-Medium}[Extension=.otf]
-\usepackage{fontawesome5}
 \usepackage{enumitem}
 \usepackage{array}
-\usepackage{accsupp}
 \usepackage[hidelinks]{hyperref}
 
 \hypersetup{
@@ -42,8 +40,6 @@
 \newcommand{\smallsize}{\fontsize{9.1}{12.4}\selectfont}
 \newcommand{\sep}{\hspace{4.5pt}{\mdseries|}\hspace{4.5pt}}
 \newcommand{\ulink}[2]{\href{#1}{\underline{#2}}}
-% Decorative icon: drawn on the page, but copies/extracts as nothing (keeps ATS text clean)
-\newcommand{\icon}[1]{\BeginAccSupp{method=plain,ActualText={}}#1\EndAccSupp{}\hspace{3pt}}
 
 % Section heading: spaced caps with a full-width rule
 \newcommand{\rsection}[1]{%
@@ -72,10 +68,10 @@
 {\fontsize{10.5}{13}\selectfont\intermedium Full Stack Java Developer}\par
 \vspace{6pt}
 {\smallsize
-\icon{\faPhone*}+91 95719 94484\sep
-\icon{\faEnvelope[regular]}\href{mailto:neeradsramesh@gmail.com}{neeradsramesh@gmail.com}\sep
-\icon{\faGlobe}\href{https://neerad.tech}{Portfolio}\sep
-\icon{\faGithub}\href{https://github.com/Neerad079}{github.com/Neerad079}\par}
++91 95719 94484\sep
+\href{mailto:neeradsramesh@gmail.com}{neeradsramesh@gmail.com}\sep
+\href{https://neerad.tech}{neerad.tech}\sep
+\href{https://github.com/Neerad079}{github.com/Neerad079}\par}
 
 % Summary
 \rsection{Summary}
@@ -89,8 +85,8 @@ I built Orbit, an HR portal on MySQL. My own projects include secured REST APIs 
 
 % Experience
 \rsection{Experience}
-\entryhead{Java Backend Engineer Intern\sep Khichad Technologies\sep{\smallsize\ulink{https://github.com/Neerad079/orbit}{GitHub}}}{Oct 2026 -- Dec 2026}
-\stackline{Orbit, Employee Lifecycle Portal \textperiodcentered{} Java 21, Spring Boot 4, Spring Security, MySQL, Flyway, Thymeleaf}
+\entryhead{Java Backend Engineer Intern\sep Khichad Technologies\sep{\mdseries Remote}}{Oct 2026 -- Dec 2026}
+\stackline{Orbit, Employee Lifecycle Portal (\ulink{https://github.com/Neerad079/orbit}{GitHub}) \textperiodcentered{} Java 21, Spring Boot 4, Spring Security, MySQL, Flyway, Thymeleaf}
 \begin{itemize}
   \item Built an HR portal that covers onboarding, leave, weekly timesheets, resignations and exit clearance. HR can download any week's timesheets as a CSV for payroll.
   \item Modelled employee status as a Java enum that lists the allowed moves between onboarding, active, notice period and exited. Withdrawing a resignation makes them active again, and changes go to an audit log.
@@ -100,7 +96,7 @@ I built Orbit, an HR portal on MySQL. My own projects include secured REST APIs 
 
 % Projects
 \rsection{Projects}
-\entryhead{HireIQ, AI Job Assistant\sep{\smallsize\ulink{https://github.com/Neerad079/AI-Resume-Analyzer}{GitHub}}}{Aug 2026 -- Oct 2026}
+\entryhead{HireIQ, AI Job Assistant\sep{\smallsize\ulink{https://hireiq.neerad.tech/}{Live} \textperiodcentered{} \ulink{https://github.com/Neerad079/AI-Resume-Analyzer}{GitHub}}}{Aug 2026 -- Oct 2026}
 \stackline{Spring Boot 3.3, React 19, MySQL, Spring Security, JWT, Docker Compose, NVIDIA Nemotron}
 \begin{itemize}
   \item Full stack app that scores a resume against a job description, suggests rewrites for weak bullets and drafts a message to the recruiter.

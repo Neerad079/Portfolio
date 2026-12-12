@@ -6,7 +6,7 @@
 
 - [MiKTeX](https://miktex.org/download) with **automatic package installs** turned on
   (MiKTeX Console → Settings → "Always install missing packages"). The first build downloads
-  `fontawesome5`, `inter` and friends; later builds are offline.
+  `inter` and friends; later builds are offline.
 - Engine: **XeLaTeX** (needed for the Inter font through `fontspec`).
 
 ## Build
@@ -23,5 +23,5 @@ In VS Code, the LaTeX Workshop extension can preview it live. Set its recipe to 
 ## Editing rules
 
 - Keep it to one page; the build fails otherwise. Cut words rather than shrinking the type.
-- Icons go through `\icon{...}` so they stay out of the text that ATS parsers extract.
+- No icons: some PDF parsers read icon glyphs as stray letters. Write links out as text (`neerad.tech`).
 - Every number should be traceable to a repo (README, code, or a count you can reproduce).
