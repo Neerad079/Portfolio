@@ -75,8 +75,8 @@
 
 % Summary
 \rsection{Summary}
-Java and Spring Boot developer in my third year of Computer Science at NIT Srinagar, graduating in 2028. During a backend internship
-I built Orbit, an HR portal on MySQL. My own projects include secured REST APIs and a full stack app in React.
+Third-year Computer Science student at NIT Srinagar (graduating 2028) who builds backend systems in Java and Spring Boot.
+Built an HR portal in Spring Boot and MySQL during a backend internship. Personal projects include secured REST APIs and a full stack React app.
 
 % Education
 \rsection{Education}
@@ -86,12 +86,10 @@ I built Orbit, an HR portal on MySQL. My own projects include secured REST APIs 
 % Experience
 \rsection{Experience}
 \entryhead{Java Backend Engineer Intern\sep Khichad Technologies\sep{\mdseries Remote}}{Oct 2026 -- Dec 2026}
-\stackline{Orbit, Employee Lifecycle Portal (\ulink{https://github.com/Neerad079/orbit}{GitHub}) \textperiodcentered{} Java 21, Spring Boot 4, Spring Security, MySQL, Flyway, Thymeleaf}
+\stackline{Java 21, Spring Boot, Spring Security, MySQL}
 \begin{itemize}
-  \item Built an HR portal that covers onboarding, leave, weekly timesheets, resignations and exit clearance. HR can download any week's timesheets as a CSV for payroll.
-  \item Modelled employee status as a Java enum that lists the allowed moves between onboarding, active, notice period and exited. Withdrawing a resignation makes them active again, and changes go to an audit log.
-  \item HR and employees have their own pages and API routes, which Spring Security restricts by role.
-  \item Set up the MySQL schema in 7 Flyway migrations and wrote 111 JUnit tests: Mockito for service logic, plus integration tests that run on an in-memory H2 database.
+  \item Built the backend of the company's internal HR portal, which takes an employee from onboarding to exit.
+  \item Added the features the team asked for: separate HR and employee logins, leave approvals and resignations.
 \end{itemize}
 
 % Projects
@@ -99,23 +97,26 @@ I built Orbit, an HR portal on MySQL. My own projects include secured REST APIs 
 \entryhead{HireIQ, AI Job Assistant\sep{\smallsize\ulink{https://hireiq.neerad.tech/}{Live} \textperiodcentered{} \ulink{https://github.com/Neerad079/AI-Resume-Analyzer}{GitHub}}}{Aug 2026 -- Oct 2026}
 \stackline{Spring Boot 3.3, React 19, MySQL, Spring Security, JWT, Docker Compose, NVIDIA Nemotron}
 \begin{itemize}
-  \item Full stack app that scores a resume against a job description, suggests rewrites for weak bullets and drafts a message to the recruiter.
-  \item The LLM sometimes ran out of tokens and sent back half a JSON object, so I wrote a parser that closes the broken JSON and keeps the results that did arrive.
-  \item Users sign in with a password or Google (OAuth 2.0) and get a JWT. Docker Compose starts the API, React app and MySQL together.
+  \item Built a full stack app that scores a resume against a job description, suggests rewrites for weak bullets and drafts a message to the recruiter.
+  \item Wrote a parser that repairs the half-finished JSON the LLM sends back when it runs out of tokens, so the results that did arrive are kept.
+  \item Added sign-in with a password or Google (OAuth 2.0) that issues a JWT. Docker Compose starts the API, React app and MySQL together.
 \end{itemize}
 \entrygap
 
-\entryhead{Student Portal\sep{\smallsize\ulink{https://github.com/Neerad079/student-portal}{GitHub}}}{Mar 2026 -- Apr 2026}
-\stackline{Spring Boot, Spring Security, JWT, BCrypt, MySQL}
+\entryhead{Orbit, Employee Lifecycle Portal\sep{\smallsize\ulink{https://github.com/Neerad079/orbit}{GitHub}}}{Oct 2026 -- Dec 2026}
+\stackline{Java 21, Spring Boot 4, Spring Security, Spring Data JPA, MySQL, Flyway, Thymeleaf, JUnit 5, Mockito}
 \begin{itemize}
-  \item REST backend I wrote to learn how Spring Security handles logins. It hashes passwords with BCrypt, and a custom filter checks the JWT on each request.
+  \item Designed the workflows for onboarding, leave, weekly timesheets, resignations and exit clearance, with a CSV export of any week's timesheets for payroll.
+  \item Modelled employee status as a Java enum that lists the allowed moves between onboarding, active, notice period and exited. Withdrawing a resignation makes them active again, and changes go to an audit log.
+  \item Restricted HR and employee pages and REST API routes by role with Spring Security.
+  \item Set up the MySQL schema in 7 Flyway migrations and wrote 111 JUnit tests: Mockito for service logic, plus integration tests that run on an in-memory H2 database.
 \end{itemize}
 \entrygap
 
 \entryhead{Spring Boot CI/CD Pipeline\sep{\smallsize\ulink{https://github.com/Neerad079/GithubActions}{GitHub}}}{Sep 2026}
 \stackline{GitHub Actions, Docker Compose, AWS EC2, Maven}
 \begin{itemize}
-  \item A push to main builds the app with Maven, then GitHub Actions connects to an EC2 server over SSH and restarts it with Docker Compose.
+  \item Set up a pipeline where a push to main builds the app with Maven, then GitHub Actions connects to an EC2 server over SSH and restarts it with Docker Compose.
 \end{itemize}
 
 % Skills
