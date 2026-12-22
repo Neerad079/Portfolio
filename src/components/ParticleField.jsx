@@ -26,8 +26,8 @@ import {
 export const SCENES = {
   hero:         { shape: 'nr',    ...HERO_MARK,               rot: [-0.1, 0.42, 0],   opacity: 1 },
   about:        { shape: 'cloud', x: 0.3,   y: -0.02, h: 0.7,  rot: [0.3, 0, 0.25],    opacity: 0.32 },
-  // Halo ring around the Orbit cover card on the left.
-  experience:   { shape: 'orbit', x: -0.3,  y: -0.02, h: 0.62, rot: [0.26, 0.3, 0.1],  opacity: 0.7 },
+  // Small orbit in the gap between the technology list and the text.
+  experience:   { shape: 'orbit', x: -0.195, y: -0.22, h: 0.3, rot: [0.26, 0.3, 0.1],  opacity: 0.7 },
   architecture: { shape: 'stack', x: -0.26, y: 0.1,   h: 0.4,  rot: [0.42, -0.62, 0],  opacity: 0.95 },
   // Selected Work: the globe carries the project constellation beside the preview (x follows [data-globe-anchor]).
   projects:     { shape: 'globe', x: 0.2,   y: -0.03, h: 0.74, rot: [0.2, 0.4, 0],     opacity: 0.5 },

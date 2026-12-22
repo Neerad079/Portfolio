@@ -274,144 +274,96 @@ function drawHireIQ(ctx, time) {
   ctx.restore();
 }
 
-// ------------------------------------------------------------------ Student Portal: login, an authenticated request, a rejected one
-const PORTAL_LOOP = 6.8;
-function drawPortal(ctx, time) {
-  const t = time % PORTAL_LOOP;
-  const fade = 1 - seg(t, 6.3, 6.8);
-  backdrop(ctx);
+// ------------------------------------------------------------------ CI/CD: push, build job, deploy job, then the EC2 server
+// Every label is from the repo: deploy.yaml (two jobs, setup-java 21, ssh-action, the script), compose.yaml (app, 8080).
+const CICD_LOOP = 10.4;
+const CICD_CMDS = ['$ git pull', '$ docker compose up -d --build'];
+function cicdTimes(t) {
+  return {
+    push: pulse(t, 0.6, 1.6),
+    toBuild: seg(t, 1.2, 1.8),
+    build: Math.min(seg(t, 1.7, 2.0), 1 - seg(t, 4.0, 4.5)),
+    steps: [seg(t, 2.1, 2.4), seg(t, 2.8, 3.1), seg(t, 3.7, 4.0)],
+    toDeploy: seg(t, 4.1, 4.7),
+    deploy: Math.min(seg(t, 4.6, 4.9), 1 - seg(t, 5.6, 6.1)),
+    key: seg(t, 4.9, 5.2),
+    ssh: seg(t, 5.3, 6.0),
+    typed: [seg(t, 6.0, 6.5), seg(t, 6.8, 7.7)],
+    app: seg(t, 7.8, 8.1),
+    appGlow: seg(t, 7.8, 8.1) * (1 - 0.5 * seg(t, 8.6, 9.4)),
+  };
+}
+const cicdStatus = (t) =>
+  t < 1.8 ? 'A push to main starts the workflow' : t < 4.4 ? 'The build job compiles the app with Maven' : t < 6.0 ? 'If it builds, the deploy job connects over SSH' : t < 7.8 ? 'The server pulls the code and rebuilds the app' : 'The new version is running on EC2';
+
+/** A workflow step: a ring that fills with a tick when the step passes. */
+function cicdStep(ctx, label, x, y, p, size) {
+  const r = size * 0.5;
   ctx.save();
-  ctx.globalAlpha = Math.min(seg(t, 0, 0.4), fade);
-
-  text(ctx, 'SessionCreationPolicy.STATELESS', 16, 18, { size: 9, color: C.gold });
-
-  node(ctx, 16, 112, 70, 68);
-  text(ctx, 'client', 51, 146, { size: 9, align: 'center' });
-
-  // The filter: every request passes it; it only acts on a Bearer header.
-  const gateGlow = pulse(t, 3.0, 3.5);
-  const gateRed = pulse(t, 5.0, 5.5);
-  ctx.save();
-  ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = gateRed > 0.05 ? C.red : gateGlow > 0.05 ? C.gold : 'rgba(252, 183, 0, 0.45)';
-  ctx.lineWidth = 1 + Math.max(gateGlow, gateRed) * 1.5;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = p > 0 ? C.gold : C.dim;
   ctx.beginPath();
-  ctx.moveTo(190, 96);
-  ctx.lineTo(190, 246);
+  ctx.arc(x + r, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha *= p;
+  ctx.fillStyle = C.gold;
+  ctx.fill();
+  ctx.strokeStyle = C.bg;
+  ctx.lineWidth = r * 0.34;
+  ctx.beginPath();
+  ctx.moveTo(x + r * 0.55, y + r * 0.05);
+  ctx.lineTo(x + r * 0.9, y + r * 0.4);
+  ctx.lineTo(x + r * 1.5, y - r * 0.35);
   ctx.stroke();
   ctx.restore();
-  text(ctx, 'JwtAuthFilter', 190, 86, { size: 8.5, color: C.gold, align: 'center' });
-
-  // Right-hand destinations
-  const amGlow = pulse(t, 1.0, 1.6);
-  node(ctx, 246, 30, 138, 44, { glow: amGlow });
-  text(ctx, 'AuthenticationManager', 315, 46, { size: 8, align: 'center' });
-  text(ctx, 'BCrypt(12) check', 315, 61, { size: 7.5, color: C.ink2, align: 'center' });
-
-  const okGlow = pulse(t, 3.4, 4.3);
-  node(ctx, 246, 124, 138, 44, { glow: okGlow });
-  text(ctx, 'SecurityContextHolder', 315, 140, { size: 8, align: 'center' });
-  text(ctx, okGlow > 0.3 ? 'GET /students: 200' : 'authenticated', 315, 155, { size: 7.5, color: okGlow > 0.3 ? C.gold : C.ink2, align: 'center' });
-
-  const noGlow = pulse(t, 5.3, 6.1);
-  node(ctx, 246, 214, 138, 36, { glow: noGlow, tone: C.red });
-  text(ctx, '401 Unauthorized', 315, 232, { size: 8.5, color: noGlow > 0.1 ? C.red : C.ink2, align: 'center' });
-
-  // Lanes: login goes out and the token comes back on a two-lane bus above the filter (permitAll)
-  const login = [[86, 124], [112, 124], [112, 46], [246, 46]];
-  const token = [[246, 60], [124, 60], [124, 136], [86, 136]];
-  const authed = [[86, 150], [246, 150]];
-  const rejected = [[86, 166], [120, 166], [120, 232], [246, 232]];
-  [login, token, authed, rejected].forEach((p) => path(ctx, p, 1));
-
-  // Lane labels sit in fixed slots and light up while their request travels
-  tag(ctx, 'POST /auth/login', 104, 84, live(t, 0.3, 1.1), { align: 'right' });
-  tag(ctx, 'permitAll', 104, 96, 0, { align: 'right' });
-  tag(ctx, 'JWT', 232, 69, live(t, 1.6, 2.4));
-  tag(ctx, 'Bearer', 218, 141, live(t, 2.6, 3.9));
-  tag(ctx, 'no token', 218, 223, live(t, 4.5, 5.6), { lit: C.ink2 });
-  const rej = seg(t, 4.5, 5.6);
-
-  comet(ctx, login, seg(t, 0.3, 1.1));
-  comet(ctx, token, seg(t, 1.6, 2.4));
-  comet(ctx, authed, seg(t, 2.6, 3.9));
-  comet(ctx, rejected, rej, { color: easeInOut(rej) > 0.72 ? C.red : C.dim });
-
-  const step =
-    t < 2.5
-      ? 'POST /auth/login: password checked, token issued (HS256, 30 min)'
-      : t < 4.4
-        ? 'GET /students with Bearer: signature and expiry valid'
-        : 'No valid token: not authenticated, 401';
-  status(ctx, step, 1);
-  ctx.restore();
+  text(ctx, label, x + r * 2 + 6, y, { size, color: p > 0.5 ? C.ink : C.ink2 });
 }
 
-// ------------------------------------------------------------------ Forms Clone: the model, then save(form) cascading questions
-const FORMS_LOOP = 7.2;
-function drawForms(ctx, time) {
-  const t = time % FORMS_LOOP;
-  const fade = 1 - seg(t, 6.7, 7.2);
+function drawCicd(ctx, time) {
+  const t = time % CICD_LOOP;
+  const k = cicdTimes(t);
   backdrop(ctx);
   ctx.save();
-  ctx.globalAlpha = Math.min(seg(t, 0, 0.4), fade);
+  ctx.globalAlpha = Math.min(seg(t, 0, 0.4), 1 - seg(t, 9.8, 10.4));
+  text(ctx, 'GitHub Actions', 16, 18, { size: 9, color: C.gold });
+  text(ctx, 'deploy.yaml', 384, 18, { size: 7.5, color: C.dim, align: 'right' });
 
-  text(ctx, 'Spring Data JPA', 16, 18, { size: 9, color: C.gold });
-  text(ctx, 'API in progress', 384, 18, { size: 7.5, color: C.dim, align: 'right' });
+  const toBuild = [[96, 80], [120, 80]];
+  const toDeploy = [[240, 80], [264, 80]];
+  const ssh = [[324, 126], [324, 166]];
+  [toBuild, toDeploy, ssh].forEach((w) => path(ctx, w, 1));
 
-  const E = {
-    Form: [16, 34, ['String title', 'List<Question> questions']],
-    Question: [236, 34, ['String questionText', '@ManyToOne form']],
-    Response: [16, 142, ['@ManyToOne form', 'List<Answer> answers']],
-    Answer: [236, 142, ['@ManyToOne response', '@ManyToOne question']],
-  };
-  const flash = { Form: pulse(t, 2.5, 3.1), Question: Math.max(pulse(t, 3.0, 3.6), pulse(t, 3.6, 4.2)) };
-  Object.entries(E).forEach(([name, [x, y, fields]], k) => {
-    const a = easeOut(seg(t, 0.15 + k * 0.18, 0.55 + k * 0.18));
-    node(ctx, x, y + (1 - a) * 8, 148, 64, { alpha: a, glow: flash[name] || 0 });
-    text(ctx, name, x + 12, y + 16 + (1 - a) * 8, { size: 14, font: SERIF, alpha: a });
-    fields.forEach((f, i) => text(ctx, f, x + 12, y + 35 + i * 13 + (1 - a) * 8, { size: 7.5, color: f.startsWith('@') ? C.gold : C.ink2, alpha: a }));
-  });
+  node(ctx, 16, 56, 80, 48, { glow: k.push });
+  text(ctx, 'git push', 56, 73, { size: 9, align: 'center' });
+  text(ctx, 'main', 56, 89, { size: 8, color: C.gold, align: 'center' });
 
-  // Relationships draw themselves in
-  const rels = [
-    [[[164, 66], [236, 66]], '1:N cascade', [200, 56]],
-    [[[90, 98], [90, 142]], '1:N', [104, 120]],
-    [[[164, 174], [236, 174]], '1:N', [200, 166]],
-    [[[310, 98], [310, 142]], '1:N', [324, 120]],
-  ];
-  rels.forEach(([pts, label, [lx, ly]], k) => {
-    const p = seg(t, 1.0 + k * 0.2, 1.5 + k * 0.2);
-    path(ctx, pts, p, { color: 'rgba(252, 183, 0, 0.6)' });
-    text(ctx, label, lx, ly, { size: 7.5, color: C.gold, align: 'center', alpha: seg(t, 1.3 + k * 0.2, 1.6 + k * 0.2) });
-  });
+  node(ctx, 120, 34, 120, 92, { glow: k.build });
+  text(ctx, 'Build', 132, 50, { size: 14, font: SERIF });
+  ['Checkout', 'JDK 21', 'Maven build'].forEach((s, i) => cicdStep(ctx, s, 132, 72 + i * 18, k.steps[i], 8.5));
 
-  // form.addQuestion(q) twice, then FormRepository.save(form) cascades into MySQL
-  comet(ctx, rels[0][0], seg(t, 2.6, 3.1));
-  comet(ctx, rels[0][0], seg(t, 3.2, 3.7));
+  node(ctx, 264, 34, 120, 92, { glow: k.deploy });
+  text(ctx, 'Deploy', 276, 50, { size: 14, font: SERIF });
+  text(ctx, 'needs: build', 276, 72, { size: 8, color: C.gold });
+  cicdStep(ctx, 'Key from secrets', 276, 96, k.key, 8);
 
-  const db = [100, 226, 200, 44];
-  node(ctx, ...db, { alpha: seg(t, 4.2, 4.5) });
-  text(ctx, 'MySQL', 112, 238, { size: 8, color: C.gold, alpha: seg(t, 4.2, 4.5) });
-  const rowsForm = t > 5.0 ? 1 : 0;
-  const rowsQ = t > 5.4 ? 2 : t > 5.2 ? 1 : 0;
-  text(ctx, `form: ${rowsForm} row`, 112, 256, { size: 7.5, color: C.ink2, alpha: seg(t, 4.3, 4.6) });
-  text(ctx, `question: ${rowsQ} row${rowsQ === 1 ? '' : 's'}`, 212, 256, { size: 7.5, color: C.ink2, alpha: seg(t, 4.3, 4.6) });
-  const saveForm = [[164, 80], [180, 80], [180, 226]];
-  const saveQuestions = [[236, 90], [220, 90], [220, 226]];
-  path(ctx, saveForm, seg(t, 4.3, 4.5));
-  path(ctx, saveQuestions, seg(t, 4.4, 4.6));
-  comet(ctx, saveForm, seg(t, 4.5, 5.0));
-  comet(ctx, saveQuestions, seg(t, 4.7, 5.4));
+  tag(ctx, 'SSH', 338, 146, live(t, 5.3, 6.0), { size: 8, align: 'left' });
 
-  const step =
-    t < 2.5 ? 'Four JPA entities and their relationships' : t < 4.3 ? 'form.addQuestion(q) keeps both sides in sync' : 'FormRepository.save(form) cascades to its questions';
-  status(ctx, step, 1);
+  node(ctx, 16, 166, 368, 98, { glow: Math.max(k.typed[0] > 0 ? (1 - k.app) * 0.6 : 0, 0) });
+  text(ctx, 'AWS EC2', 28, 184, { size: 9, color: C.gold });
+  CICD_CMDS.forEach((cmd, i) => text(ctx, cmd.slice(0, Math.round(cmd.length * k.typed[i])), 28, 210 + i * 20, { size: 8.5, color: C.ink2 }));
+  node(ctx, 270, 188, 100, 54, { glow: k.appGlow, alpha: 0.45 + 0.55 * k.app });
+  text(ctx, 'Spring Boot', 320, 207, { size: 9, align: 'center', alpha: 0.5 + 0.5 * k.app });
+  tag(ctx, 'port 8080', 320, 224, k.app, { size: 8 });
+
+  comet(ctx, toBuild, k.toBuild);
+  comet(ctx, toDeploy, k.toDeploy);
+  comet(ctx, ssh, k.ssh);
+  status(ctx, cicdStatus(t), 1);
   ctx.restore();
 }
 
 // ------------------------------------------------------------------ Orbit: session login, then the lifecycle state machine
-// 440 x 320 logical space (the Experience card's proportions). Every label is from Orbit's code:
+// 440 x 320 logical space (a little wider than the 4:3 preview card). Every label is from Orbit's code:
 // SecurityConfig (formLogin, BCrypt, sessionFixation, maximumSessions(1)), OnboardingService.verifyTask(),
 // SeparationService.acceptSeparation() / completeSeparation(), AuditService.record(...), EmployeeStatus.
 const ORBIT_W = 440;
@@ -667,112 +619,43 @@ function drawHireIQPortrait(ctx, time) {
   ctx.restore();
 }
 
-const PORTAL_P_LOOP = 9.2;
-function drawPortalPortrait(ctx, time) {
-  const t = time % PORTAL_P_LOOP;
-  const fade = 1 - seg(t, 8.7, 9.2);
+function drawCicdPortrait(ctx, time) {
+  const t = time % CICD_LOOP;
+  const k = cicdTimes(t);
   backdropP(ctx, 400);
   ctx.save();
-  ctx.globalAlpha = Math.min(seg(t, 0, 0.5), fade);
-  text(ctx, 'SessionCreationPolicy.STATELESS', 14, 18, { size: 10.5, color: C.gold, weight: 500 });
-  node(ctx, 14, 36, 110, 48);
-  text(ctx, 'client', 69, 52, { size: 11, align: 'center', weight: 500 });
-  const sends = t < 3.3 ? ['POST /auth/login', 0.3, 1.6] : t < 5.9 ? ['Bearer token', 3.4, 5.2] : ['no token', 6.0, 7.8];
-  tag(ctx, sends[0], 69, 69, live(t, sends[1], sends[2]), { size: 9, rest: C.ink2 });
-  const am = pulse(t, 1.4, 2.2);
-  node(ctx, 170, 36, 136, 48, { glow: am });
-  text(ctx, 'AuthenticationManager', 238, 53, { size: 8.5, align: 'center', weight: 500 });
-  text(ctx, 'BCrypt(12) check', 238, 70, { size: 9, color: C.ink2, align: 'center' });
+  ctx.globalAlpha = Math.min(seg(t, 0, 0.5), 1 - seg(t, 9.8, 10.4));
+  text(ctx, 'GitHub Actions', 14, 18, { size: 11, color: C.gold, weight: 500 });
+  text(ctx, 'deploy.yaml', 306, 18, { size: 9, color: C.dim, align: 'right' });
 
-  const gateOk = pulse(t, 4.1, 4.7);
-  const gateNo = pulse(t, 6.9, 7.5);
-  ctx.save();
-  ctx.setLineDash([4, 5]);
-  ctx.strokeStyle = gateNo > 0.05 ? C.red : gateOk > 0.05 ? C.gold : 'rgba(252, 183, 0, 0.5)';
-  ctx.lineWidth = 1.2 + Math.max(gateOk, gateNo) * 2;
-  ctx.beginPath();
-  ctx.moveTo(14, 170);
-  ctx.lineTo(306, 170);
-  ctx.stroke();
-  ctx.restore();
-  text(ctx, 'JwtAuthFilter', 148, 158, { size: 10.5, color: C.gold, align: 'center', weight: 500 });
+  const toBuild = [[160, 72], [160, 92]];
+  const toDeploy = [[160, 156], [160, 176]];
+  const ssh = [[160, 222], [160, 248]];
+  [toBuild, toDeploy, ssh].forEach((w) => path(ctx, w, 1));
 
-  const ok = pulse(t, 4.8, 6.0);
-  node(ctx, 14, 236, 140, 52, { glow: ok });
-  text(ctx, 'SecurityContextHolder', 84, 254, { size: 8.5, align: 'center', weight: 500 });
-  text(ctx, ok > 0.3 ? 'GET /students: 200' : 'authenticated', 84, 272, { size: 9, color: ok > 0.3 ? C.gold : C.ink2, align: 'center' });
-  const no = pulse(t, 7.4, 8.6);
-  node(ctx, 166, 236, 140, 52, { glow: no, tone: C.red });
-  text(ctx, '401 Unauthorized', 236, 262, { size: 10, color: no > 0.1 ? C.red : C.ink2, align: 'center', weight: 500 });
+  node(ctx, 14, 34, 292, 38, { glow: k.push });
+  text(ctx, 'git push', 26, 53, { size: 10.5, weight: 500 });
+  text(ctx, 'main', 294, 53, { size: 10, color: C.gold, align: 'right' });
 
-  const login = [[124, 48], [170, 48]];
-  const token = [[170, 64], [124, 64]];
-  const authed = [[60, 84], [60, 236]];
-  const rejected = [[104, 84], [104, 118], [236, 118], [236, 236]];
-  [login, token, authed, rejected].forEach((p) => path(ctx, p, 1));
-  tag(ctx, 'JWT', 147, 77, live(t, 2.1, 3.2), { size: 9 });
-  text(ctx, 'permitAll', 238, 98, { size: 9, color: C.dim, align: 'center' });
+  node(ctx, 14, 92, 292, 64, { glow: k.build });
+  text(ctx, 'Build', 26, 110, { size: 16, font: SERIF });
+  ['Checkout', 'JDK 21', 'Maven build'].forEach((s, i) => cicdStep(ctx, s, [26, 118, 196][i], 137, k.steps[i], 10));
 
-  comet(ctx, login, seg(t, 0.3, 1.6), { r: 4.5 });
-  comet(ctx, token, seg(t, 2.1, 3.2), { r: 4.5 });
-  comet(ctx, authed, seg(t, 3.4, 5.2), { r: 4.5 });
-  const rej = seg(t, 6.0, 7.8);
-  comet(ctx, rejected, rej, { r: 4.5, color: easeInOut(rej) > 0.77 ? C.red : C.dim });
-  statusP(
-    ctx,
-    t < 3.3 ? 'POST /auth/login: password checked, token issued (HS256, 30 min)' : t < 5.9 ? 'GET /students with a Bearer token: signature and expiry valid' : 'No valid token: not authenticated, 401',
-    330
-  );
-  ctx.restore();
-}
+  node(ctx, 14, 176, 292, 46, { glow: k.deploy });
+  text(ctx, 'Deploy', 26, 199, { size: 16, font: SERIF });
+  cicdStep(ctx, 'SSH key from secrets', 150, 199, k.key, 10);
 
-const FORMS_P_LOOP = 9.6;
-function drawFormsPortrait(ctx, time) {
-  const t = time % FORMS_P_LOOP;
-  const fade = 1 - seg(t, 9.0, 9.6);
-  backdropP(ctx, 400);
-  ctx.save();
-  ctx.globalAlpha = Math.min(seg(t, 0, 0.5), fade);
-  text(ctx, 'Spring Data JPA', 14, 18, { size: 11, color: C.gold, weight: 500 });
-  text(ctx, 'API in progress', 306, 18, { size: 9, color: C.dim, align: 'right' });
-  const E = {
-    Form: [14, 34, ['String title', 'List<Question>']],
-    Question: [170, 34, ['questionText', '@ManyToOne form']],
-    Response: [14, 148, ['@ManyToOne form', 'List<Answer>']],
-    Answer: [170, 148, ['@ManyToOne response', '@ManyToOne question']],
-  };
-  const flash = { Form: Math.max(pulse(t, 3.0, 3.7), pulse(t, 5.2, 5.9)), Question: Math.max(pulse(t, 3.6, 4.3), pulse(t, 4.4, 5.1)) };
-  Object.entries(E).forEach(([name, [x, y, fields]], k) => {
-    const a = easeOut(seg(t, 0.2 + k * 0.22, 0.7 + k * 0.22));
-    node(ctx, x, y, 136, 70, { alpha: a, glow: flash[name] || 0 });
-    text(ctx, name, x + 10, y + 17, { size: 15, font: SERIF, alpha: a });
-    fields.forEach((f, i) => text(ctx, f, x + 10, y + 39 + i * 15, { size: 9, color: f.startsWith('@') ? C.gold : C.ink2, alpha: a }));
-  });
-  const rels = [
-    [[[150, 70], [170, 70]], '', [160, 60]],
-    [[[82, 104], [82, 148]], '1:N', [96, 126]],
-    [[[150, 184], [170, 184]], '', [160, 174]],
-    [[[238, 104], [238, 148]], '1:N', [252, 126]],
-  ];
-  rels.forEach(([pts, label, [lx, ly]], k) => {
-    path(ctx, pts, seg(t, 1.3 + k * 0.25, 1.9 + k * 0.25), { color: 'rgba(252, 183, 0, 0.65)', width: 1.2 });
-    text(ctx, label, lx, ly, { size: 9, color: C.gold, align: 'center', alpha: seg(t, 1.6 + k * 0.25, 2.0 + k * 0.25) });
-  });
-  comet(ctx, rels[0][0], seg(t, 3.1, 3.9), { r: 4.5 });
-  comet(ctx, rels[0][0], seg(t, 3.9, 4.7), { r: 4.5 });
-  const da = seg(t, 5.0, 5.4);
-  node(ctx, 14, 244, 292, 70, { alpha: da, glow: pulse(t, 6.2, 7.2) * 0.7 });
-  text(ctx, 'MySQL', 26, 262, { size: 11, color: C.gold, alpha: da, weight: 500 });
-  const rowsForm = t > 6.3 ? 1 : 0;
-  const rowsQ = t > 6.9 ? 2 : t > 6.6 ? 1 : 0;
-  text(ctx, `form: ${rowsForm} row`, 26, 284, { size: 10, color: C.ink2, alpha: da });
-  text(ctx, `question: ${rowsQ} row${rowsQ === 1 ? '' : 's'}`, 166, 284, { size: 10, color: C.ink2, alpha: da });
-  text(ctx, 'cascade = ALL', 26, 302, { size: 9, color: C.dim, alpha: da });
-  const cascade = [[140, 104], [140, 126], [160, 126], [160, 244]];
-  path(ctx, cascade, seg(t, 5.0, 5.4));
-  comet(ctx, cascade, seg(t, 5.4, 6.3), { r: 4.5 });
-  comet(ctx, cascade, seg(t, 5.9, 6.8), { r: 4.5 });
-  statusP(ctx, t < 3.0 ? 'Four JPA entities and their relationships' : t < 5.2 ? 'form.addQuestion(q) keeps both sides in sync' : 'FormRepository.save(form) cascades to its questions', 340);
+  tag(ctx, 'SSH', 172, 235, live(t, 5.3, 6.0), { size: 9.5, align: 'left' });
+
+  node(ctx, 14, 248, 292, 84, { glow: k.typed[0] > 0 ? (1 - k.app) * 0.6 : 0 });
+  text(ctx, 'AWS EC2', 26, 266, { size: 10.5, color: C.gold, weight: 500 });
+  tag(ctx, k.app > 0 ? 'app running on 8080' : 'app on 8080', 294, 266, k.app, { size: 9.5, align: 'right' });
+  CICD_CMDS.forEach((cmd, i) => text(ctx, cmd.slice(0, Math.round(cmd.length * k.typed[i])), 26, 291 + i * 20, { size: 10.5, color: C.ink2 }));
+
+  comet(ctx, toBuild, k.toBuild, { r: 4.5 });
+  comet(ctx, toDeploy, k.toDeploy, { r: 4.5 });
+  comet(ctx, ssh, k.ssh, { r: 4.5 });
+  statusP(ctx, cicdStatus(t), 356);
   ctx.restore();
 }
 
@@ -842,8 +725,8 @@ function drawOrbitPortrait(ctx, time) {
   ctx.restore();
 }
 
-/** Orbit's loop for the Experience card (its own 440 x 320 space). */
-export const ORBIT_PREVIEW = {
+/** Orbit's loop has its own 440 x 320 space (the others are 400 x 300). */
+const ORBIT_PREVIEW = {
   draw: drawOrbit,
   loop: ORBIT_LOOP,
   still: 5.9,
@@ -856,8 +739,8 @@ export const ORBIT_PREVIEW = {
 
 export const PREVIEWS = {
   hireiq: { draw: drawHireIQ, loop: HIREIQ_LOOP, still: 6.2, portrait: { draw: drawHireIQPortrait, still: 8.6, w: PW, h: 400 }, label: 'HireIQ pipeline: a resume and job description go to AnalysisService, which prompts NVIDIA Nemotron and returns a MatchResponse' },
-  'student-portal': { draw: drawPortal, loop: PORTAL_LOOP, still: 3.7, portrait: { draw: drawPortalPortrait, still: 4.9, w: PW, h: 400 }, label: 'Student Portal security: login issues a JWT, JwtAuthFilter validates Bearer tokens, requests without a valid token get 401' },
-  'google-forms-clone': { draw: drawForms, loop: FORMS_LOOP, still: 5.8, portrait: { draw: drawFormsPortrait, still: 8.0, w: PW, h: 400 }, label: 'Forms Clone data model: Form, Question, Response and Answer entities, with save(form) cascading to questions' },
+  orbit: ORBIT_PREVIEW,
+  'cicd-pipeline': { draw: drawCicd, loop: CICD_LOOP, still: 8.6, portrait: { draw: drawCicdPortrait, still: 8.6, w: PW, h: 400 }, label: 'CI/CD pipeline: a push to main runs the build job, then the deploy job connects to an EC2 server over SSH, where git pull and docker compose up rebuild and restart the app' },
 };
 
 /** Small tile face for the globe: the project name and what it is, on an ink panel. */

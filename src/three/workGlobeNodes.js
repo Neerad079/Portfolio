@@ -28,7 +28,7 @@ for (let i = 0; i < ICO.length; i++) {
 
 const FEATURED_VERTS = [5, 9, 2];
 const REPO_VERTS = [0, 1, 3, 4, 6, 7, 8, 10, 11];
-const GLYPHS = ['layers', 'gate', 'sheets'];
+const GLYPHS = ['layers', 'cycle', 'pipeline'];
 
 // Upper-left of the globe's front face on desktop, leaving breathing room for the bottom-right preview card.
 const FRONT = new THREE.Vector3(-0.36, 0.31, 0.88).normalize();
@@ -77,18 +77,32 @@ function glyph(g, kind, s, color) {
     g.beginPath();
     g.arc(0, -s * 0.3, s * 0.062, 0, Math.PI * 2);
     g.fill();
-  } else if (kind === 'gate') {
-    g.strokeRect(-s * 0.5, -s * 0.34, s * 0.2, s * 0.74);
-    g.strokeRect(s * 0.3, -s * 0.34, s * 0.2, s * 0.74);
-    g.strokeRect(-s * 0.56, -s * 0.5, s * 1.12, s * 0.18);
+  } else if (kind === 'cycle') {
+    // An orbit with its four lifecycle states
     g.beginPath();
-    g.arc(0, s * 0.12, s * 0.12, 0, Math.PI * 2);
-    g.fill();
-  } else {
-    for (let k = 1; k >= -1; k--) {
-      g.strokeRect(-s * 0.42 + k * s * 0.08, -s * 0.34 + k * s * 0.08, s * 0.8, s * 0.6);
+    g.arc(0, 0, s * 0.42, 0, Math.PI * 2);
+    g.stroke();
+    for (let k = 0; k < 4; k++) {
+      const a = (k + 0.5) * (Math.PI / 2);
+      g.beginPath();
+      g.arc(Math.cos(a) * s * 0.42, Math.sin(a) * s * 0.42, s * 0.12, 0, Math.PI * 2);
+      g.fill();
     }
-    g.fillRect(-s * 0.28, -s * 0.18, s * 0.14, s * 0.14);
+  } else {
+    // Pipeline: commit, build, deploy
+    g.beginPath();
+    g.arc(-s * 0.46, 0, s * 0.13, 0, Math.PI * 2);
+    g.fill();
+    g.strokeRect(-s * 0.17, -s * 0.17, s * 0.34, s * 0.34);
+    g.beginPath();
+    g.moveTo(-s * 0.33, 0);
+    g.lineTo(-s * 0.17, 0);
+    g.moveTo(s * 0.17, 0);
+    g.lineTo(s * 0.58, 0);
+    g.moveTo(s * 0.4, -s * 0.18);
+    g.lineTo(s * 0.58, 0);
+    g.lineTo(s * 0.4, s * 0.18);
+    g.stroke();
   }
 }
 

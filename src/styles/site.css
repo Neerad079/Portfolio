@@ -513,58 +513,19 @@ main,
   gap: clamp(32px, 5vw, 80px);
   align-items: start;
 }
-.job__cover {
-  position: sticky;
-  top: 96px;
+.job__stack-title {
+  margin-bottom: 18px;
 }
-.job__cover img,
-.job__preview {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 16px;
-  border: 1px solid var(--line);
-}
-.job__preview {
-  aspect-ratio: 440 / 320;
-  background: #0e0e10;
-}
-.job__cover figcaption {
-  margin-top: 12px;
+.job__stack li {
+  font-weight: 300;
+  font-size: clamp(22px, 2.2vw, 32px);
+  line-height: 1.4;
+  letter-spacing: -0.025em;
 }
 .job__summary {
   font-size: clamp(19px, 1.7vw, 24px);
   line-height: 1.4;
   letter-spacing: -0.015em;
-}
-.lifecycle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 28px 0 8px;
-}
-.lifecycle li {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.lifecycle__state {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 7px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  color: var(--ink-2);
-}
-.lifecycle__state.is-on {
-  border-color: var(--signal);
-  color: var(--signal);
-}
-.lifecycle__arrow {
-  color: var(--ink-3);
 }
 .job__list {
   margin-top: 28px;
@@ -574,7 +535,7 @@ main,
   padding: 14px 0 14px 22px;
   border-top: 1px solid var(--line);
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
 }
 .job__list li::before {
@@ -586,41 +547,8 @@ main,
   height: 6px;
   background: var(--signal);
 }
-.job__metrics {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1px;
-  background: var(--line);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
+.job__more {
   margin-top: 28px;
-}
-.job__metrics > div {
-  background: var(--bg-2);
-  padding: 16px;
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.job__metrics dd {
-  font-size: 18px;
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-.job__foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 20px;
-  margin-top: 28px;
-}
-.job__actions {
-  display: flex;
-  gap: 10px;
 }
 
 /* ---------- architecture ---------- */
@@ -1010,6 +938,7 @@ main,
 }
 .work__preview-canvas {
   display: block;
+  background: #0e0e10; /* same as the drawings */
   width: 100%;
   height: 100%;
 }
@@ -2097,7 +2026,7 @@ html.js-reveal .section-label.is-in .section-label__rule {
   }
 }
 
-@media (max-height: 820px) and (min-width: 901px) {
+@media (max-height: 940px) and (min-width: 901px) {
   .work__pin.is-pinned .work__sticky {
     padding-block: 68px 14px;
   }
@@ -2307,13 +2236,6 @@ html.js-reveal .section-label.is-in .section-label__rule {
   .job__role {
     text-align: left;
   }
-  .job__cover {
-    position: static;
-    max-width: 420px;
-  }
-  .job__metrics {
-    grid-template-columns: 1fr 1fr;
-  }
   .edu__notes {
     grid-template-columns: 1fr;
     gap: 0;
@@ -2337,9 +2259,6 @@ html.js-reveal .section-label.is-in .section-label__rule {
   /* Phones: portrait boxes, so the previews switch to their stacked layouts (readable text). */
   .work__preview {
     aspect-ratio: 4 / 5;
-  }
-  .job__preview {
-    aspect-ratio: 320 / 440;
   }
   .hero__name {
     white-space: normal;

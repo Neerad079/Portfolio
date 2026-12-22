@@ -19,9 +19,7 @@ const COORDS = ['+31.7°N 000.0°E', '+00.0°N 058.3°E', '-58.3°S 090.0°W'];
 
 // Secondary GitHub repos shown as minor clickable nodes on the globe.
 const REPO_TAGS = {
-  orbit: 'orbit',
   'spring-boot-redis-cache': 'redis',
-  GithubActions: 'ci/cd',
   OAuth2: 'oauth2',
   'springboot-docker-mysql': 'docker',
   'Inspect-iq': 'inspect',
@@ -66,17 +64,20 @@ function WorkPreview({ project, isActive, running }) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let alive = true;
     // Phones give the preview a portrait box; use the stacked layout there so text stays readable.
-    let layout = { draw: preview.draw, still: preview.still, w: 400, h: 300 };
+    const landscape = { draw: preview.draw, still: preview.still, w: preview.w ?? 400, h: preview.h ?? 300 };
+    let layout = landscape;
     const fit = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
       canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
       const tall = preview.portrait && canvas.clientHeight > canvas.clientWidth;
-      layout = tall ? preview.portrait : { draw: preview.draw, still: preview.still, w: 400, h: 300 };
+      layout = tall ? preview.portrait : landscape;
     };
     const draw = (time) => {
       if (!canvas.width || !canvas.height) return;
-      ctx.setTransform(canvas.width / layout.w, 0, 0, canvas.height / layout.h, 0, 0);
+      // One scale for both axes, centred, so a loop with other proportions isn't stretched.
+      const k = Math.min(canvas.width / layout.w, canvas.height / layout.h);
+      ctx.setTransform(k, 0, 0, k, (canvas.width - layout.w * k) / 2, (canvas.height - layout.h * k) / 2);
       layout.draw(ctx, time);
     };
     fit();
@@ -151,6 +152,18 @@ export default function Work() {
       setProgress(idx / (N - 1));
     }
   }, []);
+
+  // "See the project" links elsewhere on the page land on that project, not just on the section.
+  useEffect(() => {
+    const onShow = (e) => {
+      const idx = FEATURED_PROJECTS.findIndex((p) => p.id === e.detail);
+      if (idx < 0) return;
+      goTo(idx);
+      if (!pinnedRef.current && pinRef.current) scrollToY(pinRef.current.getBoundingClientRect().top + window.scrollY - 72);
+    };
+    window.addEventListener('show-project', onShow);
+    return () => window.removeEventListener('show-project', onShow);
+  }, [goTo]);
 
   // Register featured items, repo discs, and drag-snap callbacks on the shared globe bridge.
   useEffect(() => {
