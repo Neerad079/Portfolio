@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { buildTargets } from '../three/shapes';
-import { shouldPlayLoader, LOADER_MS } from './site/Loader';
+import { buildTargets, flatMarkPoints } from '../three/shapes';
+import { INTRO, HERO_MARK, HERO_MARK_SMALL, introTime, shouldPlayIntro } from '../lib/intro';
 import { workGlobe } from '../lib/workGlobe';
 import {
   createWorkGlobe,
@@ -19,35 +19,32 @@ import {
  * (x/y = fraction of the view, h = shape height as a fraction of view height).
  *
  * Motion:
- *  - intro: loose dust converges into the hero NR
+ *  - intro: the flat NR drawn by the loader breaks up and settles as the 3D hero NR
  *  - section change: particles dissolve and re-form into the next shape (staggered morph)
  *  - always: slow idle drift, scroll-linked rotation, subtle mouse parallax
  */
 export const SCENES = {
-  hero:         { shape: 'nr',    x: 0.0,   y: 0.1,   h: 0.4,  rot: [-0.1, 0.42, 0],   opacity: 1 },
+  hero:         { shape: 'nr',    ...HERO_MARK,               rot: [-0.1, 0.42, 0],   opacity: 1 },
   about:        { shape: 'cloud', x: 0.3,   y: -0.02, h: 0.7,  rot: [0.3, 0, 0.25],    opacity: 0.32 },
   // Halo ring around the Orbit cover card on the left.
   experience:   { shape: 'orbit', x: -0.3,  y: -0.02, h: 0.62, rot: [0.26, 0.3, 0.1],  opacity: 0.7 },
   architecture: { shape: 'stack', x: -0.26, y: 0.1,   h: 0.4,  rot: [0.42, -0.62, 0],  opacity: 0.95 },
   // Selected Work: the globe carries the project constellation beside the preview (x follows [data-globe-anchor]).
   projects:     { shape: 'globe', x: 0.2,   y: -0.03, h: 0.74, rot: [0.2, 0.4, 0],     opacity: 0.5 },
-  paper:        { shape: 'globe', x: 0.0,   y: -0.04, h: 0.8,  rot: [0.2, 0.4, 0],     opacity: 0 },
-  contact:      { shape: 'nr',    x: 0.32,  y: 0.15,  h: 0.26, rot: [-0.08, -0.38, 0], opacity: 0.9 },
-  // Loader start: wide loose dust at world scale.
-  loader:       { shape: 'dust',  x: 0,     y: 0,     h: 0,    rot: [0, 0, 0],         opacity: 0.6 },
+  // Stack and Contact draw their own particles (three/orbits.js, three/dustWords.js), so the field rests.
+  quiet:        { shape: 'globe', x: 0.0,   y: -0.04, h: 0.8,  rot: [0.2, 0.4, 0],     opacity: 0 },
 };
 
 const MOBILE_OVERRIDES = {
-  hero:         { x: 0, y: 0.14, h: 0.24 },
+  hero:         HERO_MARK_SMALL,
   about:        { x: 0.18, h: 0.4, opacity: 0.25 },
   experience:   { x: 0, y: -0.1, h: 0.5, opacity: 0.22 },
   architecture: { x: 0, y: 0.18, h: 0.26, opacity: 0.4 },
   projects:     { x: 0.0, y: 0.12, h: 0.48, opacity: 0.34 },
-  contact:      { x: 0.2, y: 0.3, h: 0.14, opacity: 0 },
 };
 
 // Native height of each shape in world units, used to scale it to `h`.
-const SHAPE_HEIGHT = { nr: 5, stack: 5, globe: 5.4, ring: 2.6, orbit: 4.2, cloud: 4.5, dust: 1 };
+const SHAPE_HEIGHT = { nr: 5, stack: 5, globe: 5.4, ring: 2.6, orbit: 4.2, cloud: 4.5 };
 const MORPH_MS = 1500;
 
 const SIGNAL = new THREE.Color('#fcb700');
@@ -184,7 +181,7 @@ export default function ParticleField() {
       if (orb) return { shape: cfg.shape, scale: orb.scale, pos: orb.pos, rot: [...cfg.rot], opacity: SCENES.projects.opacity };
       return {
         shape: cfg.shape,
-        scale: cfg.shape === 'dust' ? 1 : (cfg.h * view.h) / SHAPE_HEIGHT[cfg.shape],
+        scale: (cfg.h * view.h) / SHAPE_HEIGHT[cfg.shape],
         pos: [cfg.x * view.w, cfg.y * view.h, 0],
         rot: [...cfg.rot],
         opacity: cfg.opacity,
@@ -203,7 +200,7 @@ export default function ParticleField() {
       geometry.attributes.position.needsUpdate = true;
     };
 
-    const morphTo = (name, duration = MORPH_MS) => {
+    const morphTo = (name, duration = MORPH_MS, swirl = 0) => {
       if (reducedMotion) {
         snapTo(name);
         return;
@@ -214,11 +211,12 @@ export default function ParticleField() {
         to: resolve(name),
         start: performance.now(),
         duration,
+        swirl,
       };
     };
 
     const stepMorph = (now) => {
-      const { from, to, start, duration } = morph;
+      const { from, to, start, duration, swirl } = morph;
       const p = clamp01((now - start) / duration);
       const B = targets[to.shape];
       // Staggered per particle: the shape dissolves and gathers instead of sliding as one block.
@@ -228,6 +226,12 @@ export default function ParticleField() {
         positions[j] = lerp(fromPositions[j], B[j], local);
         positions[j + 1] = lerp(fromPositions[j + 1], B[j + 1], local);
         positions[j + 2] = lerp(fromPositions[j + 2], B[j + 2], local);
+        if (swirl) {
+          const s = swirl * Math.sin(Math.PI * local);
+          positions[j] += s * Math.sin(seeds[i] * 91);
+          positions[j + 1] += s * Math.cos(seeds[i] * 157);
+          positions[j + 2] += s * Math.sin(seeds[i] * 223);
+        }
       }
       geometry.attributes.position.needsUpdate = true;
       const e = easeInOutCubic(p);
@@ -249,28 +253,51 @@ export default function ParticleField() {
     };
     window.addEventListener('pointermove', onPointer, { passive: true });
 
-    let introRunning = shouldPlayLoader();
-    let introTimer = 0;
-    snapTo(introRunning ? 'loader' : 'hero');
+    let introRunning = shouldPlayIntro();
+    let introLive = introRunning ? 0 : 1; // idle drift and parallax ease in once the mark starts to break up
+    snapTo('hero');
+
+    // Put every particle on the flat mark the loader draws, expressed in the hero shape's own space.
+    const layOnFlatMark = () => {
+      base = resolve('hero');
+      const view = viewSize();
+      const h = (isSmall() ? HERO_MARK_SMALL : HERO_MARK).h * view.h;
+      const inverse = new THREE.Matrix4()
+        .compose(new THREE.Vector3(...base.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...base.rot)), new THREE.Vector3().setScalar(base.scale))
+        .invert();
+      const v = new THREE.Vector3();
+      for (let i = 0; i < count; i++) {
+        v.set(base.pos[0] + (flat[i * 2] / 50) * h, base.pos[1] - (flat[i * 2 + 1] / 50) * h, 0).applyMatrix4(inverse);
+        positions.set([v.x, v.y, v.z], i * 3);
+      }
+      geometry.attributes.position.needsUpdate = true;
+    };
+    const flat = introRunning ? flatMarkPoints(count) : null;
 
     const resize = () => {
       renderer.setSize(window.innerWidth, window.innerHeight, false);
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      if (!morph && !introRunning) base = resolve(activeScene);
+      if (introRunning && !morph) layOnFlatMark();
+      else if (!morph) base = resolve(activeScene);
     };
     resize();
     window.addEventListener('resize', resize);
 
-    if (introRunning) {
-      introTimer = window.setTimeout(() => {
-        morphTo('hero', LOADER_MS.convergeDuration);
-        introTimer = window.setTimeout(() => {
-          introRunning = false;
-          if (activeScene !== 'hero') morphTo(activeScene);
-        }, LOADER_MS.convergeDuration);
-      }, LOADER_MS.converge);
-    }
+    let introStarted = false;
+    const stepIntro = (now) => {
+      const it = introTime(now);
+      if (!introStarted && it >= INTRO.converge) {
+        introStarted = true;
+        morphTo('hero', INTRO.convergeDuration, 0.5);
+      }
+      introLive = clamp01((it - INTRO.converge) / INTRO.convergeDuration);
+      if (it >= INTRO.converge + INTRO.convergeDuration) {
+        introRunning = false;
+        if (activeScene !== 'hero') morphTo(activeScene);
+      }
+      return clamp01((it - INTRO.converge + 100) / 250); // fades in over the drawn mark
+    };
 
     // Active section = the one crossing the middle of the viewport.
     const observer = new IntersectionObserver(
@@ -288,6 +315,7 @@ export default function ParticleField() {
     document.querySelectorAll('[data-scene]').forEach((el) => observer.observe(el));
 
     let raf = 0;
+    let blank = false;
     const t0 = performance.now();
     // Globe turn for Selected Work: `turnWeight` hands rotation over to the scroll position,
     // `nodeWeight` fades the constellation in once the globe has formed.
@@ -345,12 +373,13 @@ export default function ParticleField() {
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       if (document.hidden) return;
+      const introFade = introRunning ? stepIntro(now) : 1;
       if (morph) stepMorph(now);
 
       const t = (now - t0) / 1000;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const live = reducedMotion ? 0 : 1;
+      const live = reducedMotion ? 0 : introLive;
       const inProjects = activeScene === 'projects' && !introRunning;
       const ease = (k) => 1 - Math.exp(-k * dt);
       turnWeight += ((inProjects ? 1 : 0) - turnWeight) * ease(2.5);
@@ -442,10 +471,12 @@ export default function ParticleField() {
         points.quaternion.copy(qNormal);
       }
       workNodes.update({ camera, parent: points, weight: nodeWeight, still: settled, time: t, dt, reduced: reducedMotion });
-      material.uniforms.uOpacity.value = base.opacity;
+      material.uniforms.uOpacity.value = base.opacity * introFade;
       material.uniforms.uTime.value = t * live;
-      if (base.opacity > 0.001 || workNodes.group.visible) renderer.render(scene, camera);
-      else renderer.clear();
+      const drawing = base.opacity > 0.001 || workNodes.group.visible;
+      if (drawing) renderer.render(scene, camera);
+      else if (!blank) renderer.clear(); // once is enough: an untouched canvas costs nothing to show
+      blank = !drawing;
     };
     raf = requestAnimationFrame(frame);
 
@@ -453,7 +484,6 @@ export default function ParticleField() {
       observer.disconnect();
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointer);
-      window.clearTimeout(introTimer);
       cancelAnimationFrame(raf);
       geometry.dispose();
       material.dispose();

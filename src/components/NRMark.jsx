@@ -11,6 +11,9 @@ export const NR_PATHS = [
   { id: 'leg', d: 'M44 28h10l12 22H56z' },
 ];
 
+/** The whole mark as one outline (fill with evenodd), for drawing it without seams. */
+export const NR_OUTLINE = 'M0 50V0h20l10 50V0h32v28h-8l12 22H56L44 28h-4v22H20L10 0v50z M40 9v10h12V9z';
+
 export default function NRMark({ size = 28, color = 'currentColor', visible = NR_PATHS.length, className = '', title }) {
   return (
     <svg

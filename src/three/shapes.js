@@ -147,13 +147,28 @@ function cloudTargets(count) {
   return out;
 }
 
-/** Wide scattered dust, the starting state for the loader. */
-function dustTargets(count) {
-  const out = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    out[i * 3] = (Math.random() - 0.5) * 30;
-    out[i * 3 + 1] = (Math.random() - 0.5) * 18;
-    out[i * 3 + 2] = (Math.random() - 0.5) * 14;
+const inside = (poly, x, y) => {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, ay] = poly[i];
+    const [bx, by] = poly[j];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) hit = !hit;
+  }
+  return hit;
+};
+
+/** Random points on the flat mark in grid units, centred on 0,0 (x, y pairs). Where the intro's particles start. */
+export function flatMarkPoints(count) {
+  const { bowlHole, ...solid } = NR_PIECES;
+  const pieces = Object.values(solid);
+  const out = new Float32Array(count * 2);
+  for (let i = 0; i < count; ) {
+    const x = Math.random() * 66;
+    const y = Math.random() * 50;
+    if (inside(bowlHole, x, y) || !pieces.some((p) => inside(p, x, y))) continue;
+    out[i * 2] = x - 33;
+    out[i * 2 + 1] = y - 25;
+    i++;
   }
   return out;
 }
@@ -166,6 +181,5 @@ export function buildTargets(count) {
     cloud: cloudTargets(count),
     stack: stackTargets(count),
     globe: globeTargets(count),
-    dust: dustTargets(count),
   };
 }

@@ -7,7 +7,7 @@ export default function Education() {
   const gradYear = edu.period.match(/(\d{4})\s*\(Expected\)/)?.[1] ?? '';
 
   return (
-    <section id="education" className="section paper paper--tail" data-scene="paper">
+    <section id="education" className="section education" data-scene="quiet">
       <div className="container">
         <SectionLabel num="06" title="Education & recognition" aside={edu.shortName} />
 
